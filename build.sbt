@@ -1,7 +1,7 @@
-lazy val scalaVer = "2.13.6"
+lazy val scalaVer = "2.13.18"
 name := "kojo-ai"
 
-version := "0.8.0"
+version := "0.9.0"
 
 scalaVersion := scalaVer
 

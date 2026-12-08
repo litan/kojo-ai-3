@@ -1,0 +1,25 @@
+Snack,Category,Sugar_g,Protein_g,Calories,Rating
+Sprouts Chaat,Homemade,2,9,130,Everyday
+Roasted Chana,Homemade,1,10,160,Everyday
+Idli Sambar,Homemade,2,7,190,Everyday
+Vegetable Poha,Homemade,3,5,210,Everyday
+Moong Dal Chilla,Homemade,1,11,180,Everyday
+Dhokla,Homemade,4,6,170,Everyday
+Vegetable Upma,Homemade,2,5,200,Everyday
+Curd Bowl,Homemade,4,8,120,Everyday
+Banana,Fruit_Nut,14,1,105,Everyday
+Apple,Fruit_Nut,13,1,95,Everyday
+Fruit Salad,Fruit_Nut,12,2,110,Everyday
+Roasted Peanuts,Fruit_Nut,2,12,230,Everyday
+Peanut Chikki,Fruit_Nut,18,6,250,Occasional
+Khakhra,Homemade,1,4,140,Everyday
+Paneer Roll,Homemade,4,12,310,Occasional
+Cheese Sandwich,Homemade,5,9,290,Occasional
+Besan Ladoo,Homemade,21,5,280,Occasional
+Samosa,Packaged,3,4,270,Occasional
+Instant Noodles,Packaged,4,6,350,Rare
+Potato Chips,Packaged,2,2,310,Rare
+Cream Biscuit,Packaged,24,3,290,Rare
+Cola Drink,Packaged,35,0,150,Rare
+Packaged Juice,Packaged,26,1,140,Rare
+Gulab Jamun,Packaged,30,3,330,Rare

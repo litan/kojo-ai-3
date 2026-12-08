@@ -36,7 +36,7 @@ package object preprocess {
     }
 
     def transform(data: Array[Double]) = {
-      data.map(e => (e - mean) / std)
+      data.map(e => if (std == 0.0) 0.0 else (e - mean) / std)
     }
 
     def inverseTransform(data: Array[Double]) = {

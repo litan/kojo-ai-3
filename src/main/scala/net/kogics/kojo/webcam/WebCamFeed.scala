@@ -20,18 +20,21 @@ import org.bytedeco.javacv.OpenCVFrameGrabber
 import org.bytedeco.opencv.opencv_core.Mat
 
 class WebCamFeed(device: Int, fps: Int) {
+  require(fps > 0, "Webcam FPS must be positive")
   @volatile private var running = false
+  @volatile private var stopped = false
 
   def startCapture(frameHandler: Mat => Unit): Unit = {
+    if (stopped) return
     var lastFrameTime = System.currentTimeMillis()
     running = true
 
     def detectFrameSequence(grabber: FrameGrabber): Unit = {
       val delay = 1000.0 / fps
-      grabber.start()
       try {
+        grabber.start()
         var frame = grabber.grab()
-        while (frame != null && running) {
+        while (frame != null && running && !stopped) {
           val currTime = System.currentTimeMillis()
           if (currTime - lastFrameTime > delay) {
             val imageMat = Java2DFrameUtils.toMat(frame)
@@ -43,11 +46,11 @@ class WebCamFeed(device: Int, fps: Int) {
         }
       }
       catch {
-        case t: Throwable => // ignore
+        case _: InterruptedException => Thread.currentThread().interrupt()
       }
       finally {
         running = false
-        grabber.stop()
+        try grabber.stop() finally grabber.release()
       }
     }
 
@@ -57,6 +60,7 @@ class WebCamFeed(device: Int, fps: Int) {
 
   def stopCapture(): Unit = {
     println("Stopping Capture")
+    stopped = true
     running = false
   }
 }

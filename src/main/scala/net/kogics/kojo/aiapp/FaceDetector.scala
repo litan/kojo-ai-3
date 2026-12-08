@@ -41,7 +41,7 @@ class FaceDetector(modelDir: String) {
 
   val faceDetectionModel = readNetFromCaffe(fdModelConfiguration.getCanonicalPath, fdModelBinary.getCanonicalPath)
 
-  def locateAndMarkFaces(image: Mat): Seq[Rect] = {
+  def locateFaces(image: Mat): Seq[Rect] = {
     // We will need to scale results for display on the input image, we need its width and height
     val imageWidth = image.size(1)
     val imageHeight = image.size(0)
@@ -67,16 +67,28 @@ class FaceDetector(modelDir: String) {
         val y1 = (di.get(0, 0, i, 4) * imageHeight).toInt
         val x2 = (di.get(0, 0, i, 5) * imageWidth).toInt
         val y2 = (di.get(0, 0, i, 6) * imageHeight).toInt
-        new Rect(new Point(x1, y1), new Point(x2, y2))
+        val left = math.max(0, math.min(imageWidth - 1, x1))
+        val top = math.max(0, math.min(imageHeight - 1, y1))
+        val right = math.max(left + 1, math.min(imageWidth, x2))
+        val bottom = math.max(top + 1, math.min(imageHeight, y2))
+        new Rect(left, top, right - left, bottom - top)
       }
 
-    for (rect <- faceRegions) {
-      rectangle(image, rect, markerColor)
-    }
+    di.release()
+    detections.close()
+    inputBlob.close()
     faceRegions
+  }
+
+  def locateAndMarkFaces(image: Mat): Seq[Rect] = {
+    val faces = locateFaces(image)
+    faces.foreach(rectangle(image, _, markerColor))
+    faces
   }
 
   def close (): Unit = {
     faceDetectionModel.close()
+    meanVal.close()
+    markerColor.close()
   }
 }

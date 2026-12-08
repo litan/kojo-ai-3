@@ -1,0 +1,112 @@
+{
+  "nutri_quest": {
+    "rows": 24,
+    "category_counts": {
+      "Homemade": 12,
+      "Fruit_Nut": 5,
+      "Packaged": 7
+    },
+    "rating_counts": {
+      "Everyday": 13,
+      "Occasional": 5,
+      "Rare": 6
+    },
+    "mean_sugar": 9.71,
+    "mean_calories": 208.75,
+    "high_sugar_over_20g": [
+      [
+        "Besan Ladoo",
+        21
+      ],
+      [
+        "Cream Biscuit",
+        24
+      ],
+      [
+        "Cola Drink",
+        35
+      ],
+      [
+        "Packaged Juice",
+        26
+      ],
+      [
+        "Gulab Jamun",
+        30
+      ]
+    ]
+  },
+  "regression": {
+    "crop_linear": {
+      "slope": 2.347,
+      "intercept": 129.06,
+      "rmse": 31.16
+    },
+    "hand_guess_2x_plus_200_rmse": 94.4,
+    "pred_at_450mm": 1185.2,
+    "curve_linear_underfit": {
+      "slope": 1.566,
+      "intercept": 10.39,
+      "rmse": 4.06
+    }
+  },
+  "garden_leaves": {
+    "rows": 36,
+    "mystery_21_20": {
+      "k=1": "Neem",
+      "k=3": "Guava",
+      "k=5": "Guava",
+      "k=7": "Guava"
+    },
+    "kmeans_centers": [
+      [
+        13.7,
+        12.1
+      ],
+      [
+        24.9,
+        22.8
+      ],
+      [
+        39.0,
+        13.5
+      ]
+    ],
+    "kmeans_purity_pct": 97.2
+  },
+  "sports_bias": {
+    "skewed_eval": {
+      "overall_pct": 72.5,
+      "by_group": {
+        "City_Academy": 90.0,
+        "Rural_School": 55.0
+      }
+    },
+    "balanced_eval": {
+      "overall_pct": 92.5,
+      "by_group": {
+        "City_Academy": 90.0,
+        "Rural_School": 95.0
+      }
+    }
+  },
+  "smart_irrigation": {
+    "raw_rows": 75,
+    "missing_rows": 5,
+    "outlier_rows": 4,
+    "duplicate_rows": 6,
+    "clean_rows": 60,
+    "train_rows": 48,
+    "test_rows": 12,
+    "k5_train_acc_pct": 97.9,
+    "k5_test_acc_pct": 83.3,
+    "k1_train_acc_pct": 100.0,
+    "k1_test_acc_pct": 83.3,
+    "confusion": {
+      "TP": 7,
+      "FP": 2,
+      "FN": 0,
+      "TN": 3
+    }
+  }
+}

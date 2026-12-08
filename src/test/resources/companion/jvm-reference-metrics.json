@@ -1,0 +1,36 @@
+{
+  "implementation": "kojo-ai-3, java.util.Random(42), Fisher-Yates, population-standardized KNN",
+  "garden_leaves": {
+    "kmeans_centers": [
+      [
+        13.654545454545454,
+        12.118181818181819
+      ],
+      [
+        24.915384615384617,
+        22.815384615384616
+      ],
+      [
+        39.025,
+        13.533333333333333
+      ]
+    ],
+    "kmeans_purity_pct": 97.2
+  },
+  "smart_irrigation": {
+    "raw_rows": 75,
+    "clean_rows": 60,
+    "train_rows": 48,
+    "test_rows": 12,
+    "k5_train_acc_pct": 91.7,
+    "k5_test_acc_pct": 91.7,
+    "confusion": {
+      "TP": 6,
+      "FP": 1,
+      "FN": 0,
+      "TN": 5
+    },
+    "k1_train_acc_pct": 100.0,
+    "k1_test_acc_pct": 91.7
+  }
+}

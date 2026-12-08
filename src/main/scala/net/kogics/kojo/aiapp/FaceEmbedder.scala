@@ -25,7 +25,9 @@ import org.bytedeco.opencv.opencv_core.{Mat, Rect, Size}
 import java.io.File
 import scala.util.Using
 
-class FaceEmbedder(modelDir: String) {
+class FaceEmbedder(modelDir: String) extends AutoCloseable {
+  private var closed = false
+  OfflineModels.enable()
   val facenetDir = modelDir
   val faceSize = 160
 
@@ -67,7 +69,7 @@ class FaceEmbedder(modelDir: String) {
 
     val mdl = criteria.loadModel()
     println("Done")
-    (mdl, mdl.newPredictor())
+    try (mdl, mdl.newPredictor()) catch { case t: Throwable => mdl.close(); throw t }
   }
 
   def showModel(): Unit = {
@@ -89,12 +91,12 @@ class FaceEmbedder(modelDir: String) {
 
   def extractAndResizeFace(imageMat: Mat, rect: Rect): Mat = {
     val faceMat = new Mat(imageMat, rect)
-    resize(faceMat, faceMat, new Size(faceSize, faceSize))
+    val size = new Size(faceSize, faceSize)
+    try resize(faceMat, faceMat, size) finally size.close()
     faceMat
   }
 
-  def close(): Unit = {
-    faceFeaturePredictor.close()
-    faceFeatureModel.close()
+  def close(): Unit = synchronized {
+    if (!closed) { closed = true; try faceFeaturePredictor.close() finally faceFeatureModel.close() }
   }
 }

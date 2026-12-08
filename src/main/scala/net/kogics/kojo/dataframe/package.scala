@@ -69,6 +69,26 @@ package object dataframe {
   }
 
   implicit class DataFrame(df: Table) {
+    def dropMissing(): Table = df.dropRowsWithMissingValues()
+    def dropDuplicates(): Table = {
+      val seen = scala.collection.mutable.HashSet.empty[Vector[Any]]
+      val indices = (0 until df.rowCount()).filter { row =>
+        seen.add((0 until df.columnCount()).map { col =>
+          val c = df.column(col)
+          if (c.isMissing(row)) None else Some(c.get(row))
+        }.toVector)
+      }
+      df.rows(indices: _*)
+    }
+    def filterRange(col: String, min: Double, max: Double): Table = {
+      require(min <= max, "Range minimum must not exceed maximum")
+      val c = df.numberColumn(col)
+      df.where(c.isGreaterThanOrEqualTo(min).and(c.isLessThanOrEqualTo(max)))
+    }
+    def classCounts(col: String): Map[String, Int] = {
+      val c = df.stringColumn(col)
+      (0 until df.rowCount()).map(c.get).groupMapReduce(identity)(_ => 1)(_ + _)
+    }
     def length: Int = df.rowCount
     def head(n: Int = 5): Table = df.first(n)
     def tail(n: Int = 5): Table = df.last(n)
