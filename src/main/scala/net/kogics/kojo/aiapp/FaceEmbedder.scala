@@ -26,7 +26,6 @@ import java.io.File
 import scala.util.Using
 
 class FaceEmbedder(modelDir: String) {
-  val scriptDir = "/home/lalit/work/ai_fundamentals/face-id"
   val facenetDir = modelDir
   val faceSize = 160
 
