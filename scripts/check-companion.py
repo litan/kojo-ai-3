@@ -12,6 +12,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--scala-home', type=Path, required=True, help='Scala 2.13 installation')
 parser.add_argument('--java', default='java', help='Java executable (JDK 17 recommended)')
 parser.add_argument('--dependency-dir', type=Path, default=Path('dist'), help='Directory containing runtime JARs')
+parser.add_argument('--test-classpath', help='Resolved ScalaTest classpath; defaults to the sbt Test / externalDependencyClasspath export')
 kojo = parser.add_mutually_exclusive_group()
 kojo.add_argument('--kojo-project', type=Path, help='Current Kojo checkout with an sbt-exported runtime dependency classpath')
 kojo.add_argument('--kojo-classpath', help='Explicit Kojo classpath; every Scala runtime JAR must match --scala-home')
@@ -23,6 +24,15 @@ output = root / 'target/companion-checks'
 output.mkdir(parents=True, exist_ok=True)
 cp = str(output) + os.pathsep + str(args.dependency_dir.resolve() / '*')
 compiler_cp = str(args.scala_home.resolve() / 'lib/*')
+test_export = root / 'target/streams/test/externalDependencyClasspath/_global/streams/export'
+test_dependencies = args.test_classpath
+if test_dependencies is None:
+    if not test_export.is_file():
+        parser.error('Missing test dependency export; run sbt test first, or pass --test-classpath with locally resolved ScalaTest dependencies')
+    test_dependencies = test_export.read_text().strip()
+test_cp = cp + os.pathsep + test_dependencies
+if not any('scalatest' in entry for entry in test_dependencies.split(os.pathsep)):
+    parser.error('Test classpath has no ScalaTest dependencies; run sbt test first, or pass --test-classpath')
 kojo_cp = args.kojo_classpath
 if args.kojo_project:
     checkout = args.kojo_project.resolve()
@@ -42,7 +52,7 @@ def scala_version(jar):
     return None
 
 expected_scala = scala_version(args.scala_home.resolve() / 'lib/scala-library.jar')
-for entry in (cp + os.pathsep + (kojo_cp or '') + os.pathsep + compiler_cp).split(os.pathsep):
+for entry in (test_cp + os.pathsep + (kojo_cp or '') + os.pathsep + compiler_cp).split(os.pathsep):
     for filename in glob.glob(entry):
         path = Path(filename)
         if path.is_file() and path.suffix == '.jar' and path.name.startswith(('scala-library', 'scala-compiler', 'scala-reflect')):
@@ -58,9 +68,10 @@ def compile(files, classpath=cp):
     run([args.java, '-cp', compiler_cp, 'scala.tools.nsc.Main', '-usejavacp',
          '-classpath', classpath, '-d', str(output), *map(str, files)])
 
-compile(sorted((root / 'src/main/scala').rglob('*.scala')) + sorted((root / 'src/test/scala').rglob('*.scala')))
-run([args.java, '-Djava.awt.headless=true', '-cp', cp + os.pathsep + str(root / 'src/test/resources'),
-     'net.kogics.kojo.CompanionChecks'])
+compile(sorted((root / 'src/main/scala').rglob('*.scala')))
+compile(sorted((root / 'src/test/scala').rglob('*.scala')), test_cp)
+run([args.java, '-Djava.awt.headless=true', '-cp', test_cp + os.pathsep + str(root / 'src/test/resources'),
+     'org.scalatest.tools.Runner', '-R', str(output), '-w', 'net.kogics.kojo', '-o'])
 if kojo_cp:
     run([sys.executable, str(root / 'scripts/check-booklet-scripts.py')])
     compile(sorted((root / 'target/booklet-scripts').glob('*.scala')), cp + os.pathsep + kojo_cp)

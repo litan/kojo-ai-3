@@ -47,6 +47,8 @@ libraryDependencies ++= Seq(
   "org.bytedeco" % "javacv" % javacppVersion,
 ) ++ presetLibs
 
+libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % Test
+
 //Build distribution
 val distOutpath             = settingKey[File]("Where to copy all dependencies and kojo")
 val buildDist  = taskKey[Unit]("Copy runtime dependencies and built kojo to 'distOutpath'")

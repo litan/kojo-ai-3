@@ -39,7 +39,38 @@ def resolvedPath(path: String): String = java.nio.file.Paths.get(path).toAbsolut
 for name in ('nn.kojo', 'neural-net.kojo', 'classification-net.kojo'):
     netlib += re.sub(r'^// #include .*$', '', (root / 'src/main/resources' / name).read_text(), flags=re.M) + '\n'
 netlib += '''
+def checkEpochLoss(): Unit = {
+    val classifier = new ClassificationNet(1, 2)
+    try {
+        // Fixed logits [0, x] give distinct losses in batches of two and one.
+        // A zero learning rate keeps the expected loss identical across epochs.
+        classifier.params.head.set(Array(0f, 1f))
+        classifier.params.last.set(Array(0f, 0f))
+        val data = new ai.djl.training.dataset.ArrayDataset.Builder()
+            .setData(classifier.nm.create(Array(0f, 1f, 2f)).reshape(3L, 1L))
+            .optLabels(classifier.nm.create(Array(0L, 0L, 0L)))
+            .setSampling(2, false).build()
+        val losses = scala.collection.mutable.ArrayBuffer.empty[(Int, Double)]
+        classifier.setTrainingListener((epoch: Int, loss: Double) => {
+            losses.append((epoch, loss))
+            ()
+        })
+        val output = new java.io.ByteArrayOutputStream()
+        Console.withOut(output) { classifier.train(data, data, 2, _ => 0f) }
+        val expected = Seq(0.0, 1.0, 2.0).map(x => math.log1p(math.exp(x))).sum / 3
+        assert(losses.map(_._1).toSeq == Seq(1, 2))
+        losses.foreach { case (_, loss) =>
+            assert(math.abs(loss - expected) < 1e-6,
+                s"Epoch loss must average all examples, including the short final batch: expected $expected, got $loss")
+        }
+        val printedLosses = output.toString("UTF-8").linesIterator
+            .filter(_.startsWith("[Epoch ")).map(_.split("Loss – ").last.toDouble).toSeq
+        assert(printedLosses == losses.map(_._2).toSeq, "Printed and listener losses must agree")
+    } finally classifier.close()
+}
+
 def main(args: Array[String]): Unit = {
+    checkEpochLoss()
     val dir = java.nio.file.Files.createTempDirectory("kojo-netlib-")
     val x = Array(1.0, 2.0, 3.0, 4.0)
     val model = new NeuralNet(64, 64)

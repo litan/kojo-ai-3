@@ -24,6 +24,21 @@ You can check out [screenshots](examples/screenshot) of the above examples in ac
 
 The [booklet examples](examples/ai-companion/README.md) include all 12 lab scripts, eight CSV datasets, offline model helpers, and local asset preparation/check commands. Lab 10 uses two hidden layers, with `Seq(38, 12)` and `Seq(16, 8)` as the default trials. See [the TODO](KOJO-AI-3-TODO.md) for implementation status and the remaining live classroom checks.
 
+### Tests
+
+Run the ScalaTest suites with `sbt test` (JDK 17 recommended). They cover dataframes,
+preprocessing, regression, KNN, clustering, and face-similarity validation without
+local model assets. Run a specific suite with, for example,
+`sbt 'testOnly *KNNClassifierSpec'`.
+
+Model-backed checks remain opt-in:
+
+```sh
+sbt 'Test / runMain net.kogics.kojo.CompanionNativeChecks examples/ai-companion'
+```
+
+Prepare the local assets first using the [companion instructions](examples/ai-companion/README.md).
+
 ### Getting Started
 To start using Kojo-AI within Kojo, just [use a published release](https://github.com/litan/kojo-ai-3/releases).
 

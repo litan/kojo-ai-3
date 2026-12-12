@@ -3,8 +3,6 @@ package net.kogics.kojo.aiapp
 import java.awt.image.BufferedImage
 import java.nio.file.Paths
 
-import scala.util.Using
-
 import ai.djl.modality.cv.output.DetectedObjects
 import ai.djl.modality.cv.Image
 import ai.djl.repository.zoo.Criteria
@@ -53,18 +51,19 @@ class ObjectDetector(modelDir: String, threshold: Double = 0.6) extends AutoClos
   def findObjects(imagePath: String): (DetectedObjects, BufferedImage) =
     findObjects(ImageClassifier.readImage(Paths.get(imagePath)))
 
+  /** Detect and annotate while preserving the caller's image. */
   def findObjects(image: BufferedImage): (DetectedObjects, BufferedImage) = synchronized {
+    // DJL 0.30.0 copies non-ARGB images before drawing; only ARGB needs protection here.
+    val detectionImage = if (image.getType == BufferedImage.TYPE_INT_ARGB) {
+      new BufferedImage(image.getColorModel, image.copyData(null), image.isAlphaPremultiplied, null)
+    }
+    else image
     import ai.djl.pytorch.jni.JniUtils
     JniUtils.setGraphExecutorOptimize(false)
-    Using.Manager { use =>
-      val copy = new BufferedImage(image.getWidth, image.getHeight, BufferedImage.TYPE_INT_RGB)
-      val graphics = copy.createGraphics()
-      try graphics.drawImage(image, 0, 0, null) finally graphics.dispose()
-      val djlImage = bufferedImageToDjlImage(copy)
-      val detectedObjects = predictor.predict(djlImage)
-      djlImage.drawBoundingBoxes(detectedObjects)
-      (detectedObjects, djlImage.getWrappedImage.asInstanceOf[BufferedImage])
-    }.get
+    val djlImage = bufferedImageToDjlImage(detectionImage)
+    val detectedObjects = predictor.predict(djlImage)
+    djlImage.drawBoundingBoxes(detectedObjects)
+    (detectedObjects, djlImage.getWrappedImage.asInstanceOf[BufferedImage])
   }
 
   def countClasses(detections: DetectedObjects, watchClasses: Seq[String]): Map[String, Int] = {

@@ -77,7 +77,19 @@ These replace the Python reference's 97.9% / 83.3% for this JVM implementation. 
 
 ## Checks without release packaging
 
-Use the existing dependency JAR directory and local Scala installation:
+Run the everyday ScalaTest suites with `sbt test`, or select a suite with
+`sbt 'testOnly *KNNClassifierSpec'`. These tests use bundled CSV fixtures and do
+not require model assets. The model-backed runner is separate and opt-in:
+
+```sh
+sbt 'Test / runMain net.kogics.kojo.CompanionNativeChecks examples/ai-companion'
+```
+
+For checks without sbt, use the existing dependency JAR directory and local Scala
+installation. Run `sbt test` once beforehand to resolve ScalaTest and export its
+test dependency classpath. The script reuses that local export without downloads;
+`--test-classpath` can instead supply an explicit classpath containing ScalaTest
+and its dependencies.
 
 ```sh
 python3 scripts/check-companion.py \
@@ -88,7 +100,7 @@ python3 scripts/check-companion.py \
   --native
 ```
 
-Omit `--native` to skip model-backed checks. Omit `--kojo-project` to run only compiled Scala/data checks. The checkout must already be compiled with sbt and have its runtime dependency classpath export. The runner reads that export and rejects Scala library/compiler/reflect versions that differ from `--scala-home`; the current target is Scala 2.13.18. `--kojo-classpath` remains an explicit override with the same version check. With normal sbt available, the dependency-free runners can also be invoked with `sbt 'Test / runMain net.kogics.kojo.CompanionChecks'` and `sbt 'Test / runMain net.kogics.kojo.CompanionNativeChecks examples/ai-companion'`.
+Omit `--native` to skip model-backed checks. Omit `--kojo-project` to run only compiled Scala/data checks. The checkout must already be compiled with sbt and have its runtime dependency classpath export. The runner reads that export and rejects Scala library/compiler/reflect versions that differ from `--scala-home`; the current target is Scala 2.13.18. `--kojo-classpath` remains an explicit override with the same version check.
 
 Automated checks cover Scala compilation, all 12 scripts against the real Kojo API, tabular results, offline model loading, image-model save/reload prediction agreement, and both two-hidden-layer MNIST architectures. They do not replace live canvas/webcam/gameplay checks. Measure classroom training time on the actual target CPU.
 

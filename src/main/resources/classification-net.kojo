@@ -55,7 +55,8 @@ class ClassificationNet(nDims: Int*) extends AutoCloseable {
         trainingSet: RandomAccessDataset, valSet: RandomAccessDataset,
         epochs: Int, learningRate: Int => Float): Unit = {
         for (epoch <- 1 to epochs) {
-            var eloss = 0f
+            var totalLoss = 0.0
+            var totalExamples = 0L
             trainingSet.getData(nm).asScala.foreach { batch0 =>
                 ndScoped { use =>
                     val batch = use(batch0)
@@ -66,7 +67,10 @@ class ClassificationNet(nDims: Int*) extends AutoCloseable {
                         val y = batch.getLabels.head
                         val yPred = use(modelFunction(x))
                         val loss = use(softmax.evaluate(new NDList(y), new NDList(yPred)))
-                        eloss = loss.getFloat()
+                        // Cross-entropy returns a batch mean; weight short batches by their size.
+                        val batchSize = x.getShape.get(0)
+                        totalLoss += loss.getFloat().toDouble * batchSize
+                        totalExamples += batchSize
                         gc.backward(loss)
                     }
 
@@ -76,6 +80,8 @@ class ClassificationNet(nDims: Int*) extends AutoCloseable {
                     }
                 }
             }
+            require(totalExamples > 0, "Training set must contain rows")
+            val eloss = totalLoss / totalExamples
             println(s"[Epoch $epoch] Loss – $eloss")
             otListener.foreach(_.onEpochDone(epoch, eloss))
         }

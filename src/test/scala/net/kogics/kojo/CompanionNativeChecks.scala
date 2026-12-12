@@ -27,15 +27,45 @@ object CompanionNativeChecks {
     val image = javax.imageio.ImageIO.read(imagePath.toFile)
     val before = try {
       println(s"Image accuracy train=${model.trainAccuracy} val=${model.valAccuracy}")
+      assert(model.trainAccuracy >= 0.9 && model.valAccuracy >= 0.9, "Gesture classification should learn both classes")
       val predictions = model.predict(image)
+      assert(predictions.head._1 == "fist", s"Unexpected gesture prediction: $predictions")
       assert(math.abs(predictions.map(_._2).sum - 1) < 1e-6)
+      // Simulate UI/webcam threads where PyTorch's thread-local gradMode defaults to true.
+      var workerError: Throwable = null
+      var workerPredictions: Seq[(String, Double)] = Seq.empty
+      val worker = new Thread(() => {
+        try workerPredictions = model.predict(image)
+        catch { case t: Throwable => workerError = t }
+      })
+      worker.start(); worker.join()
+      if (workerError != null) throw workerError
+      assert(workerPredictions.map(_._1) == predictions.map(_._1))
+      predictions.zip(workerPredictions).foreach { case (a, b) => assert(math.abs(a._2 - b._2) < 1e-6) }
       model.save(output.toString)
       predictions
     } finally model.close()
+    model.close() // Closing twice must remain safe.
+    try { model.predict(image); assert(false, "Closed classifier should reject predictions") }
+    catch { case _: IllegalArgumentException => () }
+    assert(Files.isRegularFile(output.resolve("image-classifier-0000.params")))
     Using.resource(ImageClassifier.load(output.toString)) { loaded =>
+      assert(loaded.classes == model.classes)
+      assert(loaded.trainAccuracy == model.trainAccuracy && loaded.valAccuracy == model.valAccuracy)
       val after = loaded.predict(image)
       assert(before.map(_._1) == after.map(_._1))
       before.zip(after).foreach { case (a, b) => assert(math.abs(a._2 - b._2) < 1e-6) }
+      // Re-saving over an existing directory should clear higher-numbered checkpoints.
+      Files.write(output.resolve("image-classifier-0005.params"), "stale".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+      loaded.save(output.toString)
+    }
+    assert(!Files.exists(output.resolve("image-classifier-0005.params")))
+    assert(Files.isRegularFile(output.resolve("image-classifier-0000.params")))
+    Using.resource(ImageClassifier.load(output.toString)) { reloaded =>
+      assert(reloaded.classes == model.classes)
+      val afterResave = reloaded.predict(image)
+      assert(before.map(_._1) == afterResave.map(_._1))
+      before.zip(afterResave).foreach { case (a, b) => assert(math.abs(a._2 - b._2) < 1e-6) }
     }
     val detector = new ObjectDetector(root.resolve("models/yolov8n").toString)
     try {
