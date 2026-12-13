@@ -51,13 +51,14 @@ libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % Test
 
 //Build distribution
 val distOutpath             = settingKey[File]("Where to copy all dependencies and kojo")
-val buildDist  = taskKey[Unit]("Copy runtime dependencies and built kojo to 'distOutpath'")
+val buildDist  = taskKey[Unit]("Run tests, then copy runtime dependencies and built kojo to 'distOutpath'")
 
 lazy val dist = project
   .in(file("."))
   .settings(
     distOutpath              := baseDirectory.value / "dist",
     buildDist   := {
+      (Test / test).value
       val allLibs:                List[File]          = (Runtime / dependencyClasspath).value.map(_.data).filter(_.isFile).toList
       val buildArtifact:          File                = (Runtime / packageBin).value
       val jars:                   List[File]          = buildArtifact :: allLibs

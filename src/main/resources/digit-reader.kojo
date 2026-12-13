@@ -109,8 +109,8 @@ require(
     s"Cannot find MNIST model file: ${resolvedModelFile}")
 
 val mnistNet = new MnistModel(resolvedModelFile)
-BookletUi.own { mnistNet.close() }
-onAnimationStop { BookletUi.close() }
+AppUi.own { mnistNet.close() }
+onAnimationStop { AppUi.close() }
 val closeBtn = Button("Close reader") { stopAnimation(); erasePictures() }
 var latestResult: Option[Picture] = None
 var pixelResult: Option[Picture] = None

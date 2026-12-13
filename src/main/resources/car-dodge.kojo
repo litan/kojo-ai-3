@@ -10,8 +10,8 @@ val model2 = if (mode == "nn") {
     val model = new NeuralNet()
     try { model.load(modelFile); Some(model) } catch { case e: Throwable => model.close(); throw e }
 } else None
-BookletUi.own { model2.foreach(_.close()) }
-onAnimationStop { BookletUi.close() }
+AppUi.own { model2.foreach(_.close()) }
+onAnimationStop { AppUi.close() }
 
 
 val myCar = Picture.rectangle(40, 80)

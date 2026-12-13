@@ -58,9 +58,11 @@ class WebCamFeed(device: Int, fps: Int) {
     detectFrameSequence(grabber)
   }
 
-  def stopCapture(): Unit = {
-    println("Stopping Capture")
-    stopped = true
-    running = false
+  def stopCapture(): Unit = synchronized {
+    if (!stopped) {
+      println("Stopping Capture")
+      stopped = true
+      running = false
+    }
   }
 }

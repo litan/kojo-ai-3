@@ -1,4 +1,4 @@
-// #include /companion-ui.kojo
+// #include /app-ui.kojo
 import net.kogics.kojo.aiapp.{ImageClassifier => CompiledImageClassifier}
 
 object ImageClassifier {
@@ -10,27 +10,29 @@ object ImageClassifier {
         require(count > 0 && label.nonEmpty && !label.contains("/") && !label.contains("\\"), "Provide a class name and positive photo count")
         val dir = java.nio.file.Paths.get(resolvedPath(dataDir), label)
         java.nio.file.Files.createDirectories(dir)
-        var started = false
+        val captureAt = new java.util.concurrent.atomic.AtomicReference[Option[Long]](None)
         var saved = 0
         val session = java.util.UUID.randomUUID().toString
-        val feed = new WebCamFeed(0, 3)
-        val display = new BookletUi.FrameDisplay
-        val stopFeed = BookletUi.own { feed.stopCapture(); display.close() }
-        onAnimationStop { stopFeed() }
-        animate { () }
-        runInBackground {
-            try feed.startCapture { mat =>
-                val img = try matToBufferedImage(mat) finally mat.close()
-                if (started && saved < count) {
-                    javax.imageio.ImageIO.write(img, "jpg", dir.resolve(s"$session-$saved.jpg").toFile)
-                    saved += 1
-                }
-                display.show(picColCentered(BookletUi.photo(img), Picture.vgap(8),
-                    Picture.text(s"$label: $saved / $count", 20, black),
-                    picRowCentered(BookletUi.button("Start") { started = true }, Picture.hgap(8),
-                        BookletUi.button("Stop") { stopAnimation() })))
-                if (saved >= count) feed.stopCapture()
-            } finally { stopFeed() }
+        AppUi.webcamLoop(fps = 3) { (img, stop) =>
+            val deadline = captureAt.get()
+            val now = System.nanoTime()
+            val capturing = deadline.exists(t => now - t >= 0L)
+            if (capturing && saved < count) {
+                javax.imageio.ImageIO.write(img, "jpg", dir.resolve(s"$session-$saved.jpg").toFile)
+                saved += 1
+            }
+            val status =
+                if (deadline.isDefined && !capturing) s"$label: get ready..."
+                else s"$label: $saved / $count"
+            if (saved >= count) stop()
+            picColCentered(AppUi.photo(img), Picture.vgap(8),
+                Picture.text(status, 20, black),
+                picRowCentered(
+                    AppUi.button("Start") {
+                        captureAt.compareAndSet(None, Some(System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(1)))
+                    },
+                    Picture.hgap(8),
+                    AppUi.button("Stop") { stop() }))
         }
     }
 }
@@ -43,12 +45,12 @@ implicit class ImageClassifierOps(model: CompiledImageClassifier) {
             stream.iterator().asScala.filter(p => java.nio.file.Files.isRegularFile(p) &&
                 p.toString.toLowerCase.matches(".*\\.(jpg|jpeg|png|bmp)")).toVector.sortBy(_.toString)
         } finally stream.close()
-        BookletUi.gallery(files, path => {
+        AppUi.gallery(files, path => {
             val img = javax.imageio.ImageIO.read(path.toFile)
             require(img != null, s"Unreadable image: $path")
-            picColCentered(BookletUi.photo(img), Picture.vgap(8), BookletUi.probabilities(model.predict(img)))
+            picColCentered(AppUi.photo(img), Picture.vgap(8), AppUi.probabilities(model.predict(img)))
         }) { model.close() }
     }
-    def testWebcam(): Unit = BookletUi.webcam(img =>
-        picColCentered(BookletUi.photo(img), Picture.vgap(8), BookletUi.probabilities(model.predict(img)))) { model.close() }
+    def testWebcam(): Unit = AppUi.webcam(img =>
+        picColCentered(AppUi.photo(img), Picture.vgap(8), AppUi.probabilities(model.predict(img)))) { model.close() }
 }

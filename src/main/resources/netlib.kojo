@@ -1,4 +1,4 @@
-// #include /companion-ui.kojo
+// #include /app-ui.kojo
 // #include /nn.kojo
 // #include /plot.kojo
 // #include /neural-net.kojo

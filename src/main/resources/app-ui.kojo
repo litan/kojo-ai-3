@@ -2,7 +2,7 @@
 
 net.kogics.kojo.aiapp.OfflineModels.enable()
 
-object BookletUi {
+object AppUi {
     private var cleanup: () => Unit = () => ()
     def close(): Unit = synchronized { val action = cleanup; cleanup = () => (); action() }
     def own(action: => Unit): () => Unit = synchronized {
@@ -53,37 +53,31 @@ object BookletUi {
         val scale = math.min(1.0, math.min(540.0 / image.getWidth, 330.0 / image.getHeight))
         Picture.image(image).withScaling(scale)
     }
-    // Scene updates are serialized on the EDT; each fresh picture is drawn once.
-    class FrameDisplay {
-        private var previous: Option[Picture] = None
-        @volatile private var closed = false
-        def show(next: Picture): Unit = net.kogics.kojo.util.Utils.runInSwingThread {
-            if (!closed) {
-                drawCentered(next)
-                previous.foreach(_.erase())
-                previous = Some(next)
-            }
-        }
-        def close(): Unit = {
-            closed = true
-            net.kogics.kojo.util.Utils.runInSwingThread {
-                previous.foreach(_.erase())
-                previous = None
-            }
-        }
-    }
-    def webcam(process: java.awt.image.BufferedImage => Picture)(release: => Unit): Unit = {
-        val feed = new WebCamFeed(0, 5)
-        val display = new FrameDisplay
-        val stopFeed = own { feed.stopCapture(); display.close() }
-        onAnimationStop { stopFeed() }
-        animate { () }
+    def webcamLoop(fps: Int = 5, release: => Unit = ())(
+        onFrame: (java.awt.image.BufferedImage, () => Unit) => Picture
+    ): Unit = {
+        val feed = new WebCamFeed(0, fps)
+        val stopped = new java.util.concurrent.atomic.AtomicBoolean(false)
+        val stopFeed = own { stopped.set(true); feed.stopCapture() }
         runInBackground {
+            var previous: Option[Picture] = None
             try feed.startCapture { mat =>
                 val img = try matToBufferedImage(mat) finally mat.close()
-                val content = process(img)
-                display.show(picColCentered(content, Picture.vgap(8), button("Stop") { stopAnimation() }))
-            } finally { stopFeed(); release }
+                val next = onFrame(img, stopFeed)
+                if (!stopped.get()) {
+                    drawCentered(next)
+                    previous.foreach(_.erase())
+                    previous = Some(next)
+                }
+            } finally {
+                previous.foreach(_.erase())
+                stopFeed()
+                release
+            }
         }
     }
+    def webcam(process: java.awt.image.BufferedImage => Picture, fps: Int = 5)(release: => Unit): Unit =
+        webcamLoop(fps, release) { (img, stop) =>
+            picColCentered(process(img), Picture.vgap(8), button("Stop") { stop() })
+        }
 }

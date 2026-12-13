@@ -28,3 +28,4 @@ examples/digit-classification/mnist.djl.model
 /examples/ai-companion/styles/
 /examples/ai-companion/build/
 /scripts/__pycache__/
+/skills/
