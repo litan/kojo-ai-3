@@ -6,6 +6,9 @@ object ImageClassifier {
               backboneDir: String = resolvedPath("models/resnet18_embedding")): CompiledImageClassifier =
         CompiledImageClassifier.train(dataDir, epochs, seed, backboneDir)
     def load(modelDir: String): CompiledImageClassifier = CompiledImageClassifier.load(resolvedPath(modelDir))
+}
+
+object ImageClassifierApp {
     def clearData(dataDir: String): Unit = {
         require(dataDir != null && dataDir.trim.nonEmpty, "Provide a non-empty data directory")
         val scriptDir = java.nio.file.Paths.get(resolvedPath(".")).toAbsolutePath.normalize()
@@ -81,9 +84,7 @@ object ImageClassifier {
         try proceed.await()
         finally releaseDone()
     }
-}
-implicit class ImageClassifierOps(model: CompiledImageClassifier) {
-    def testFolderInteractive(testDir: String): Unit = {
+    def testFolderInteractive(model: CompiledImageClassifier, testDir: String): Unit = {
         val root = java.nio.file.Paths.get(resolvedPath(testDir))
         val stream = java.nio.file.Files.walk(root)
         val files = try {
@@ -97,6 +98,6 @@ implicit class ImageClassifierOps(model: CompiledImageClassifier) {
             picColCentered(AppUi.photo(img), Picture.vgap(12), AppUi.probabilities(model.predict(img)))
         }) { model.close() }
     }
-    def testWebcam(): Unit = AppUi.webcam(img =>
+    def testWebcam(model: CompiledImageClassifier): Unit = AppUi.webcam(img =>
         picColCentered(AppUi.photo(img), Picture.vgap(12), AppUi.probabilities(model.predict(img)))) { model.close() }
 }

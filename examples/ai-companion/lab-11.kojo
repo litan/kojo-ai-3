@@ -19,7 +19,7 @@ if (track == "A") {
     println(f"Val   Accuracy: ${clf.valAccuracy * 100}%.1f%%")
 
     clf.save(resolvedPath("models/my_image_model"))
-    if (useWebcam) clf.testWebcam() else try clf.auditFolder(auditDir) finally clf.close()
+    if (useWebcam) ImageClassifierApp.testWebcam(clf) else try clf.auditFolder(auditDir) finally clf.close()
 } else {
     // Track B: YOLOv8 Smart Traffic / Safety Counter + CSV Log
     val detector = new ObjectDetector(resolvedPath("models/yolov8n"), threshold = 0.60)
