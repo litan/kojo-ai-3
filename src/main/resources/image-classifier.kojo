@@ -11,9 +11,11 @@ object ImageClassifier {
         val dir = java.nio.file.Paths.get(resolvedPath(dataDir), label)
         java.nio.file.Files.createDirectories(dir)
         val captureAt = new java.util.concurrent.atomic.AtomicReference[Option[Long]](None)
+        val aborted = new java.util.concurrent.atomic.AtomicBoolean(false)
+        val captureDone = new java.util.concurrent.CountDownLatch(1)
         var saved = 0
         val session = java.util.UUID.randomUUID().toString
-        AppUi.webcamLoop(fps = 3) { (img, stop) =>
+        AppUi.webcamLoop(fps = 3, release = captureDone.countDown()) { (img, stop) =>
             val deadline = captureAt.get()
             val now = System.nanoTime()
             val capturing = deadline.exists(t => now - t >= 0L)
@@ -32,7 +34,36 @@ object ImageClassifier {
                         captureAt.compareAndSet(None, Some(System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(1)))
                     },
                     Picture.hgap(8),
-                    AppUi.button("Stop") { stop() }))
+                    AppUi.button("Stop") { aborted.set(true); stop() }))
+        }
+        try captureDone.await()
+        catch {
+            case e: InterruptedException =>
+                AppUi.close()
+                throw e
+        }
+        if (aborted.get() || saved < count) {
+            throw new InterruptedException(s"Capture stopped for $label")
+        }
+        val proceed = new java.util.concurrent.CountDownLatch(1)
+        val proceeded = new java.util.concurrent.atomic.AtomicBoolean(false)
+        val donePic = picColCentered(
+            Picture.text(s"Capture done for $label ($saved / $count)", 20, black),
+            Picture.vgap(12),
+            AppUi.button("Proceed") {
+                proceeded.set(true)
+                proceed.countDown()
+            }
+        )
+        drawCentered(donePic)
+        val releaseDone = AppUi.own {
+            donePic.erase()
+            proceed.countDown()
+        }
+        try proceed.await()
+        finally releaseDone()
+        if (!proceeded.get()) {
+            throw new InterruptedException(s"Capture stopped for $label")
         }
     }
 }
