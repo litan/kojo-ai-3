@@ -6,8 +6,29 @@ object ImageClassifier {
               backboneDir: String = resolvedPath("models/resnet18_embedding")): CompiledImageClassifier =
         CompiledImageClassifier.train(dataDir, epochs, seed, backboneDir)
     def load(modelDir: String): CompiledImageClassifier = CompiledImageClassifier.load(resolvedPath(modelDir))
+    def clearData(dataDir: String): Unit = {
+        require(dataDir != null && dataDir.trim.nonEmpty, "Provide a non-empty data directory")
+        val scriptDir = java.nio.file.Paths.get(resolvedPath(".")).toAbsolutePath.normalize()
+        val root = java.nio.file.Paths.get(resolvedPath(dataDir)).toAbsolutePath.normalize()
+        require(
+            root != scriptDir && root.startsWith(scriptDir) && !java.nio.file.Files.isSymbolicLink(root),
+            s"Refusing to clear directory outside script folder ($scriptDir): $root"
+        )
+        if (java.nio.file.Files.isDirectory(root)) {
+            val paths = {
+                val stream = java.nio.file.Files.walk(root)
+                try {
+                    import scala.jdk.CollectionConverters._
+                    stream.iterator().asScala.filter(_ != root).toVector
+                } finally stream.close()
+            }
+            paths.sortBy(-_.getNameCount).foreach(java.nio.file.Files.deleteIfExists)
+        }
+        java.nio.file.Files.createDirectories(root)
+    }
     def captureWebcam(dataDir: String, label: String, count: Int = 20): Unit = {
-        require(count > 0 && label.nonEmpty && !label.contains("/") && !label.contains("\\"), "Provide a class name and positive photo count")
+        require(count > 0 && label.nonEmpty && label != "." && label != ".." && !label.contains("/") && !label.contains("\\"),
+            "Provide a valid class name and positive photo count")
         val dir = java.nio.file.Paths.get(resolvedPath(dataDir), label)
         java.nio.file.Files.createDirectories(dir)
         val captureAt = new java.util.concurrent.atomic.AtomicReference[Option[Long]](None)

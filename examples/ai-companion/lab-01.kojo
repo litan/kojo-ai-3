@@ -13,11 +13,15 @@ val dataFolder =
 val testFolder = resolvedPath("photos/gestures_test")
 
 if (useWebcam) {
-    ImageClassifier.captureWebcam(dataFolder, label = "fist", count = 40)
-    ImageClassifier.captureWebcam(dataFolder, label = "vee", count = 40)
+    ImageClassifier.clearData(dataFolder)
+    ImageClassifier.captureWebcam(dataFolder, label = "fist", count = 20)
+    ImageClassifier.captureWebcam(dataFolder, label = "vee", count = 20)
 }
 
-println("Training model...")
+val msg = "Training model..."
+val msgPic = Picture.text(msg, 50, cm.darkGrayClassic)
+println(msg)
+drawCentered(msgPic)
 
 val model = ImageClassifier.train(
     dataDir = dataFolder,
@@ -27,6 +31,8 @@ val model = ImageClassifier.train(
 
 println(f"Training Accuracy:   ${model.trainAccuracy * 100}%.1f%%")
 println(f"Validation Accuracy: ${model.valAccuracy * 100}%.1f%%")
+
+msgPic.erase()
 
 if (useWebcam) {
     model.testWebcam()
