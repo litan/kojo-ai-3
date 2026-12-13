@@ -22,7 +22,7 @@ Webcam-based apps in `kojo-ai-3` separate native camera capture from Kojo's canv
 
 4. **Frame Processing & `Picture` Rendering** — *`kojo-ai` helper or user app*
    - Supplied as the callback to `AppUi.webcam` or `AppUi.webcamLoop`:
-     - `ImageClassifier.captureWebcam` (`src/main/resources/image-classifier.kojo`) — synchronous capture with custom **Start** (1-second delay) + **Stop** controls, auto-stop at `count`, a post-capture **Proceed** gate after the camera is released, and clean script abort on stop.
+     - `ImageClassifier.captureWebcam` (`src/main/resources/image-classifier.kojo`) — synchronous capture with **Start** (1-second delay) + **Pause** (resumable) controls, auto-stop at `count`, a post-capture **Proceed** gate after the camera is released, and clean script abort on stop.
      - `ImageClassifierOps.testWebcam` (`src/main/resources/image-classifier.kojo`) — photo + live probability bars.
      - `ObjectDetectorOps.runWebcamAlert` / `runCounterAndLog` (`src/main/resources/object-detection.kojo`) — annotated photo + alert/counts.
      - User scripts — any `BufferedImage => Picture` callback passed to `AppUi.webcam`.
