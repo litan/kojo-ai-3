@@ -15,6 +15,11 @@ object ImageClassifier {
         val captureDone = new java.util.concurrent.CountDownLatch(1)
         var saved = 0
         val session = java.util.UUID.randomUUID().toString
+        def abortScript(): Nothing = {
+            kojoCtx.stopScript()
+            Thread.sleep(500)
+            throw new InterruptedException(s"Capture stopped for $label")
+        }
         AppUi.webcamLoop(fps = 3, release = captureDone.countDown()) { (img, stop) =>
             val deadline = captureAt.get()
             val now = System.nanoTime()
@@ -27,14 +32,20 @@ object ImageClassifier {
                 if (deadline.isDefined && !capturing) s"$label: get ready..."
                 else s"$label: $saved / $count"
             if (saved >= count) stop()
-            picColCentered(AppUi.photo(img), Picture.vgap(8),
+            picColCentered(AppUi.photo(img),
+                Picture.vgap(12),
                 Picture.text(status, 20, black),
+                Picture.vgap(12),
                 picRowCentered(
-                    AppUi.button("Start") {
+                    AppUi.button("Start", AppUi.ButtonStyles.success) {
                         captureAt.compareAndSet(None, Some(System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(1)))
                     },
-                    Picture.hgap(8),
-                    AppUi.button("Stop") { aborted.set(true); stop() }))
+                    Picture.hgap(10),
+                    AppUi.button("Stop", AppUi.ButtonStyles.danger) {
+                        aborted.set(true)
+                        kojoCtx.stopScript()
+                        stop()
+                    }))
         }
         try captureDone.await()
         catch {
@@ -42,15 +53,13 @@ object ImageClassifier {
                 AppUi.close()
                 throw e
         }
-        if (aborted.get() || saved < count) {
-            throw new InterruptedException(s"Capture stopped for $label")
-        }
+        if (aborted.get() || saved < count) abortScript()
         val proceed = new java.util.concurrent.CountDownLatch(1)
         val proceeded = new java.util.concurrent.atomic.AtomicBoolean(false)
         val donePic = picColCentered(
             Picture.text(s"Capture done for $label ($saved / $count)", 20, black),
             Picture.vgap(12),
-            AppUi.button("Proceed") {
+            AppUi.button("Proceed", AppUi.ButtonStyles.primary) {
                 proceeded.set(true)
                 proceed.countDown()
             }
@@ -62,9 +71,7 @@ object ImageClassifier {
         }
         try proceed.await()
         finally releaseDone()
-        if (!proceeded.get()) {
-            throw new InterruptedException(s"Capture stopped for $label")
-        }
+        if (!proceeded.get()) abortScript()
     }
 }
 implicit class ImageClassifierOps(model: CompiledImageClassifier) {

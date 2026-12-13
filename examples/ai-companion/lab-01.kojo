@@ -5,13 +5,19 @@ cleari()
 clearOutput()
 
 // Set useWebcam = true if your PC has a webcam, or false for bundled photo cards
-val useWebcam = false
-val dataFolder = resolvedPath("photos/gestures_train")
+val useWebcam = true
+val dataFolder =
+    if (useWebcam) resolvedPath("photos/live_gestures_train")
+    else resolvedPath("photos/gestures_train")
+
 val testFolder = resolvedPath("photos/gestures_test")
 
-// Optional: capture your own 2 classes via webcam before training
-// ImageClassifier.captureWebcam(dataFolder, label = "fist", count = 20)
-// ImageClassifier.captureWebcam(dataFolder, label = "vee", count = 20)
+if (useWebcam) {
+    ImageClassifier.captureWebcam(dataFolder, label = "fist", count = 40)
+    ImageClassifier.captureWebcam(dataFolder, label = "vee", count = 40)
+}
+
+println("Training model...")
 
 val model = ImageClassifier.train(
     dataDir = dataFolder,
@@ -24,6 +30,7 @@ println(f"Validation Accuracy: ${model.valAccuracy * 100}%.1f%%")
 
 if (useWebcam) {
     model.testWebcam()
-} else {
+}
+else {
     model.testFolderInteractive(testFolder)
 }
