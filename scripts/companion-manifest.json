@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "archives": {
+    "rps_train": {
+      "filename": "rps.zip",
+      "url": "https://storage.googleapis.com/download.tensorflow.org/data/rps.zip",
+      "sha256": "c2403444395842ad04c53612bad54b574443eae17a0723117a2ff87b9d72194f",
+      "dataset": "Rock, Paper, Scissors Dataset",
+      "author": "Laurence Moroney",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "homepage": "https://laurencemoroney.com/datasets.html"
+    },
+    "rps_test": {
+      "filename": "rps-test-set.zip",
+      "url": "https://storage.googleapis.com/download.tensorflow.org/data/rps-test-set.zip",
+      "sha256": "c27ab9fa43ce40b2e453de711365b477f4424586edf0388116674fd320f07503",
+      "dataset": "Rock, Paper, Scissors Dataset (Test Set)",
+      "author": "Laurence Moroney",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0/",
+      "homepage": "https://laurencemoroney.com/datasets.html"
+    }
+  },
+  "photo_sets": [
+    {
+      "id": "lab-01-gestures-train",
+      "lab": "Lab 01",
+      "archive": "rps_train",
+      "dest": "photos/gestures_train",
+      "format": "jpeg",
+      "jpeg_quality": 92,
+      "background_rgb": [255, 255, 255],
+      "notes": "20 training poses per class (rock -> fist, scissors -> vee) across 7 hand models.",
+      "classes": {
+        "fist": [
+          "rps/rock/rock01-010.png",
+          "rps/rock/rock02-010.png",
+          "rps/rock/rock03-010.png",
+          "rps/rock/rock04-010.png",
+          "rps/rock/rock05ck01-000.png",
+          "rps/rock/rock06ck02-000.png",
+          "rps/rock/rock07-k03-000.png",
+          "rps/rock/rock01-050.png",
+          "rps/rock/rock02-050.png",
+          "rps/rock/rock03-050.png",
+          "rps/rock/rock04-050.png",
+          "rps/rock/rock05ck01-095.png",
+          "rps/rock/rock06ck02-095.png",
+          "rps/rock/rock07-k03-112.png",
+          "rps/rock/rock01-075.png",
+          "rps/rock/rock02-075.png",
+          "rps/rock/rock03-075.png",
+          "rps/rock/rock04-075.png",
+          "rps/rock/rock05ck01-112.png",
+          "rps/rock/rock06ck02-112.png"
+        ],
+        "vee": [
+          "rps/scissors/scissors01-010.png",
+          "rps/scissors/scissors02-010.png",
+          "rps/scissors/scissors03-010.png",
+          "rps/scissors/scissors04-010.png",
+          "rps/scissors/testscissors01-010.png",
+          "rps/scissors/testscissors02-010.png",
+          "rps/scissors/testscissors03-015.png",
+          "rps/scissors/scissors01-045.png",
+          "rps/scissors/scissors02-045.png",
+          "rps/scissors/scissors03-045.png",
+          "rps/scissors/scissors04-045.png",
+          "rps/scissors/testscissors01-045.png",
+          "rps/scissors/testscissors02-045.png",
+          "rps/scissors/testscissors03-085.png",
+          "rps/scissors/scissors01-095.png",
+          "rps/scissors/scissors02-095.png",
+          "rps/scissors/scissors03-095.png",
+          "rps/scissors/scissors04-095.png",
+          "rps/scissors/testscissors01-095.png",
+          "rps/scissors/testscissors02-095.png"
+        ]
+      }
+    },
+    {
+      "id": "lab-01-gestures-test",
+      "lab": "Lab 01",
+      "archive": "rps_test",
+      "dest": "photos/gestures_test",
+      "format": "jpeg",
+      "jpeg_quality": 92,
+      "background_rgb": [255, 255, 255],
+      "notes": "8 held-out test poses per class across 4 unseen hand models.",
+      "classes": {
+        "fist": [
+          "rps-test-set/rock/testrock01-04.png",
+          "rps-test-set/rock/testrock02-04.png",
+          "rps-test-set/rock/testrock03-04.png",
+          "rps-test-set/rock/testrock04-04.png",
+          "rps-test-set/rock/testrock01-22.png",
+          "rps-test-set/rock/testrock02-22.png",
+          "rps-test-set/rock/testrock03-22.png",
+          "rps-test-set/rock/testrock04-22.png"
+        ],
+        "vee": [
+          "rps-test-set/scissors/testscissors01-04.png",
+          "rps-test-set/scissors/testscissors02-04.png",
+          "rps-test-set/scissors/testscissors03-04.png",
+          "rps-test-set/scissors/testscissors04-04.png",
+          "rps-test-set/scissors/testscissors01-22.png",
+          "rps-test-set/scissors/testscissors02-22.png",
+          "rps-test-set/scissors/testscissors03-22.png",
+          "rps-test-set/scissors/testscissors04-22.png"
+        ]
+      }
+    }
+  ]
+}

@@ -2,7 +2,22 @@
 
 Open `lab-01.kojo` through `lab-12.kojo` directly from this directory after installing the updated Kojo AI extension. Keep `data/`, `models/`, `photos/`, and `styles/` beside these scripts. Kojo resolves relative paths against its last load/store directory; reopen a lab from this directory if you have opened another file elsewhere.
 
-All eight CSVs are included. Models and photographs are staged locally and ignored by Git. Preparing assets does not build, publish, or create an installer:
+All eight CSVs are included. Models and photographs are staged locally and ignored by Git.
+
+To build a clean, self-contained `ai-companion/` bundle directory (and optional `.zip` for a pen drive or cloud folder) using the pinned public datasets in `scripts/companion-manifest.json`:
+
+```sh
+python3 scripts/build-companion-bundle.py \
+  --out target/ai-companion-bundle \
+  --clean \
+  --cache-dir ~/.cache/kojo-ai-companion \
+  --gzip-mnist \
+  --zip target/ai-companion.zip
+```
+
+By default this reuses the seven pretrained models already staged under `examples/ai-companion/models` (excluding runtime outputs like `my_image_model/` or `live_gestures_train/`), or you can pass `--models-dir` or `--reference-root` + `--djl-cache` to copy them from elsewhere. Downloaded upstream archives are verified by SHA-256 and kept in `--cache-dir`; pass `--offline` to rebuild purely from cache without network access. To refresh only the public photo folders inside `examples/ai-companion`, run with `--out examples/ai-companion --only-photos`.
+
+To stage purely local assets without downloading anything (including the original local gesture fallback):
 
 ```sh
 python3 scripts/prepare-companion-assets.py \
@@ -11,7 +26,7 @@ python3 scripts/prepare-companion-assets.py \
   --booklet-root /path/to/kojo-workshop-lm/ct-ai/ai-companion
 ```
 
-Run this command from the repository root. It copies existing local models, MNIST IDX data, disjoint gesture training/test sets, existing sample scene photographs, styles, and the booklet Rangoli image. It never downloads assets. The booklet-root argument is optional; without it, provide your own `photos/my_rangoli.png`.
+Run either command from the repository root. The booklet-root argument is optional; without it, provide your own `photos/my_rangoli.png`.
 
 The staged layout is:
 
