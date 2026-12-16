@@ -1,25 +1,24 @@
-// Lab 08 (Grade 7): The Live Bias & Fairness Lab
+// Lab 08 (Grade 7): Hand-Coded Formula vs. Learned Regression
 // #include /dataframe.kojo
 // #include /ml.kojo
-// #include /faceid.kojo
+// #include /netlib.kojo
 
 cleari()
 clearOutput()
 
-// PART A: SKEWED vs. BALANCED DATA (works on every PC, no webcam needed)
-val testDf     = readCsv(resolvedPath("data/sports-trials-test.csv"))
-val skewedDf   = readCsv(resolvedPath("data/sports-trials-skewed.csv"))
-val balancedDf = readCsv(resolvedPath("data/sports-trials-balanced.csv"))
-val features   = Seq("Sprint_sec", "Endurance_min")
+val df = readCsv(resolvedPath("data/crop-rainfall-yield.csv"))
 
-val skewedModel = KNNClassifier.fit(skewedDf, features, "Selected", k = 5)
-println("=== MODEL TRAINED ON SKEWED DATA ===")
-skewedModel.printGroupReport(testDf, groupCol = "School_Type")
+// 1. Your hand-guessed rule first!
+def myGuess(rain: Double): Double = 2.0 * rain + 200.0
+val guessRmse = rmseOf(df, "Rainfall_mm", "Yield_kg", myGuess)
+println(f"Hand-guess RMSE: $guessRmse%.2f kg")
 
-val fairModel = KNNClassifier.fit(balancedDf, features, "Selected", k = 5)
-println("\n=== MODEL TRAINED ON BALANCED DATA ===")
-fairModel.printGroupReport(testDf, groupCol = "School_Type")
+// 2. Now let LinearRegression learn the best slope & intercept from data
+val reg = LinearRegression.fit(df, xCol = "Rainfall_mm", yCol = "Yield_kg")
+println(f"Learned rule: y = ${reg.slope}%.3f * x + ${reg.intercept}%.2f")
+println(f"Learned RMSE: ${reg.rmse}%.2f kg  |  Predicted at 450mm: ${reg.predict(450)}%.1f kg")
 
-// PART B (Optional / Photo-Folder or Webcam): Face Verification Threshold Test
-// val threshold = 0.90f // Try: 0.75f, 0.85f, 0.90f, 0.95f
-// FaceVerifier.comparePhotoPairs(resolvedPath("photos/face_pairs"), threshold)
+reg.plotFit("Monsoon Rainfall vs. Crop Yield", compareFn = Some(("My Guess", myGuess)))
+
+// Part B (Curved Data): Switch CSV to "data/plant-growth-curve.csv" (Sunlight_hrs, Growth_cm)
+// and compare LinearRegression against: val nn = new NeuralNet(4); nn.visualize()

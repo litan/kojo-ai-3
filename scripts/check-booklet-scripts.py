@@ -8,7 +8,11 @@ import re
 root = Path(__file__).resolve().parents[1]
 out = root / 'target/booklet-scripts'
 out.mkdir(parents=True, exist_ok=True)
-for lab in sorted((root / 'examples/ai-companion').glob('lab-*.kojo')):
+for stale in out.glob('lab-*.scala'):
+    stale.unlink()
+labs = sorted((root / 'examples/ai-companion').glob('lab-*.kojo'))
+assert len(labs) == 14, f'Expected 14 lab scripts, found {len(labs)}'
+for lab in labs:
     seen = set()
     def expand(path):
         if path in seen:
@@ -25,7 +29,7 @@ import builtins.TSCanvas._
 import builtins.Tw._
 '''.replace('CHECK', lab.stem.replace('-', '_'))
     (out / (lab.stem + '.scala')).write_text(prelude + source + '\n}\n')
-print(f'Generated 12 compile-check wrappers in {out}')
+print(f'Generated {len(labs)} compile-check wrappers in {out}')
 # A headless runtime wrapper exercises promoted model training and persistence.
 # Drawing methods are type-checked against Kojo but never invoked here.
 netlib = '''object NetlibNativeChecks {

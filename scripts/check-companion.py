@@ -74,8 +74,10 @@ run([args.java, '-Djava.awt.headless=true', '-cp', test_cp + os.pathsep + str(ro
      'org.scalatest.tools.Runner', '-R', str(output), '-w', 'net.kogics.kojo', '-o'])
 if kojo_cp:
     run([sys.executable, str(root / 'scripts/check-booklet-scripts.py')])
-    compile(sorted((root / 'target/booklet-scripts').glob('*.scala')), cp + os.pathsep + kojo_cp)
-    print('All 12 Kojo lab scripts compiled successfully', flush=True)
+    script_wrappers = sorted((root / 'target/booklet-scripts').glob('*.scala'))
+    lab_count = len(list((root / 'target/booklet-scripts').glob('lab-*.scala')))
+    compile(script_wrappers, cp + os.pathsep + kojo_cp)
+    print(f'All {lab_count} Kojo lab scripts compiled successfully', flush=True)
 if args.native:
     env = dict(os.environ, DJL_OFFLINE='true')
     run([args.java, '-Djava.awt.headless=true', '-cp', cp, 'net.kogics.kojo.CompanionNativeChecks',

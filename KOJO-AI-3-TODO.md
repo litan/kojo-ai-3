@@ -1,6 +1,6 @@
 # kojo-ai-3 AI Companion Booklet TODO
 
-Goal: support all 12 Grades 6–8 booklet labs offline, on CPU, with optional webcams.
+Goal: support all 14 Grades 6–8 booklet labs offline, on CPU, with optional webcams.
 
 Repository: `/home/lalit/t1/work/kojo-ai-3`. The existing working build uses version 0.9.0, Scala 2.13.18, DJL 0.30.0, and PyTorch 2.4.0 CPU.
 
@@ -49,9 +49,17 @@ References: `/home/lalit/t1/work/kojo-workshop-lm/ct-ai/ai-companion/` for the b
 - [x] Keep the compatible six-tensor digit model format; verify both architectures train, save, reload, and agree on predictions.
 - [x] Promote CarDodgeGame rule/nn modes with a supplied model path and cleanup.
 
+## Phase 5B — Pure-Scala Grade 6 Interactive Playgrounds (Labs 02 & 03)
+
+- [x] Add `net.kogics.kojo.ml.ClusterPlayground` and `/cluster-playground.kojo` (`ClusterPlaygroundApp.run(k, preset, seed)`) with `"mystery-leaves"`, `"rings"`, and `"blank"` presets, step/run/reseed/addPoint/reset controls, and `Group 1..k` HUD.
+- [x] Add `net.kogics.kojo.ml.GridWorldRL` and `/rl-playground.kojo` (`GridWorldRLApp.run(mapName, episodes, trapPenalty, exploreChance, seed)`) with `"treasure"`, `"bridge"`, and `"detour"` 5×5 maps, tabular Q-learning (`alpha = 0.2, gamma = 0.9`), animated episode/greedy playback, live RL HUD, and click-to-toggle Wall/Trap/Open without retraining.
+- [x] Add ScalaTest suites `ClusterPlaygroundSpec` and `GridWorldRLSpec`.
+
 ## Phase 6 — Examples, assets, and verification
 
-- [x] Add all 12 starter scripts directly under examples/ai-companion beside data/models/photos/styles, avoiding the nested-script path mismatch.
+- [x] Sync all 14 starter scripts (`lab-01.kojo` – `lab-14.kojo`) directly under `examples/ai-companion` beside `data/models/photos/styles` (keeping `ImageClassifierApp.testWebcam(clf)` in Lab 13).
+- [x] Update booklet compile-check and companion verification scripts/docs for 14 labs.
+- [ ] Live-test new `lab-02.kojo` (`ClusterPlaygroundApp`), `lab-03.kojo` (`GridWorldRLApp`), and updated `lab-01.kojo` (`useWebcam = false` default, `captureNewPhotos`, `trainingRounds`) in Kojo.
 - [x] Add a local-only asset preparation script. Stage existing models, MNIST data, gesture train/test photos, sample scenes, styles, and Rangoli image locally; ignore staged assets in Git.
 - [x] Make Lab 11 Track A runnable with the available gesture collection; document switching to labeled waste photographs.
 - [x] Add reproducible compile checks against the real Kojo API and native/model checks without release packaging.

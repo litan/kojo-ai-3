@@ -1,24 +1,28 @@
-// Lab 06 (Grade 7): Hand-Coded Formula vs. Learned Regression
-// #include /dataframe.kojo
-// #include /ml.kojo
-// #include /netlib.kojo
+// Lab 06 (Grade 6): Creative AI & Responsible Creators (Neural Style Transfer)
+// #include /nst.kojo
 
 cleari()
 clearOutput()
+setBackground(black)
 
-val df = readCsv(resolvedPath("data/crop-rainfall-yield.csv"))
+// --- TWEAK STYLE IMAGE AND BLEND STRENGTH ---
+val contentImage = resolvedPath("photos/my_rangoli.png") // Try your Grade 6 PNG!
+val styleImage   = resolvedPath("styles/wave.png")       // Try: sketch.png, oil_painting.png, ramana-mandala.png
+val alpha        = 0.80f                                 // Try: 0.25f, 0.60f, 0.95f
 
-// 1. Your hand-guessed rule first!
-def myGuess(rain: Double): Double = 2.0 * rain + 200.0
-val guessRmse = rmseOf(df, "Rainfall_mm", "Yield_kg", myGuess)
-println(f"Hand-guess RMSE: $guessRmse%.2f kg")
+val style = new NeuralStyleFilter(
+    resolvedPath("models/nst_model_pt"),
+    styleImage,
+    alpha
+)
 
-// 2. Now let LinearRegression learn the best slope & intercept from data
-val reg = LinearRegression.fit(df, xCol = "Rainfall_mm", yCol = "Yield_kg")
-println(f"Learned rule: y = ${reg.slope}%.3f * x + ${reg.intercept}%.2f")
-println(f"Learned RMSE: ${reg.rmse}%.2f kg  |  Predicted at 450mm: ${reg.predict(450)}%.1f kg")
+val original = Picture.image(contentImage)
+val stylized = original.withEffect(style)
 
-reg.plotFit("Monsoon Rainfall vs. Crop Yield", compareFn = Some(("My Guess", myGuess)))
+val collage = picColCentered(
+    stylized,
+    Picture.vgap(10),
+    picRowCentered(original, Picture.hgap(10), Picture.image(styleImage))
+).withScaling(0.6)
 
-// Part B (Curved Data): Switch CSV to "data/plant-growth-curve.csv" (Sunlight_hrs, Growth_cm)
-// and compare LinearRegression against: val nn = new NeuralNet(4); nn.visualize()
+drawCentered(collage)

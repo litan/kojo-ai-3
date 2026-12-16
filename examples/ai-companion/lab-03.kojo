@@ -1,24 +1,20 @@
-// Lab 03 (Grade 6): See -> Decide -> Alert (Smart Object Detector)
-// #include /object-detection.kojo
+// Lab 03 (Grade 6): Learning by Rewards & Penalties (Reinforcement Learning)
+// #include /rl-playground.kojo
 
 cleari()
 clearOutput()
 
-// --- TWEAK THESE TWO SETTINGS ---
-val targetObject = "person"     // Try: "bicycle", "bottle", "chair", "cell phone"
-val confidenceThreshold = 0.60  // Try: 0.30 (sensitive) vs. 0.85 (strict)
-val useWebcam = false           // true = live webcam, false = bundled photo pack
+// --- TWEAK THESE SETTINGS ---
+val episodes = 60         // Try: 5 (beginner), 30, 60, 100 (expert!)
+val trapPenalty = -10     // Try: -10 (danger!) vs. -1 (cheap shortcut?)
+val exploreChance = 0.25  // Try: 0.05 (cautious) vs. 0.50 (curious)
+val mapName = "treasure"  // Try: "treasure", "bridge", "detour"
 
-val detector = new ObjectDetector(
-    modelDir = resolvedPath("models/yolov8n"),
-    threshold = confidenceThreshold
+// Watch 1 Episode -> Train -> Test Best Path (click cells to toggle walls/traps!)
+GridWorldRLApp.run(
+    mapName = mapName,
+    episodes = episodes,
+    trapPenalty = trapPenalty,
+    exploreChance = exploreChance,
+    seed = 42
 )
-
-if (useWebcam) {
-    detector.runWebcamAlert(alertOn = targetObject)
-} else {
-    detector.runPhotoAlert(
-        photoDir = resolvedPath("photos/street_classroom"),
-        alertOn = targetObject
-    )
-}

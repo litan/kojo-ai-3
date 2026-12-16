@@ -1,31 +1,23 @@
-// Lab 09 (Grade 8): Garbage In, Garbage Out — Data Cleaning & Honest Accuracy
+// Lab 09 (Grade 7): Classification vs. Clustering (Garden Leaves)
 // #include /dataframe.kojo
 // #include /ml.kojo
 
 cleari()
 clearOutput()
 
-val raw = readCsv(resolvedPath("data/smart-irrigation-messy.csv"))
-println(s"Raw rows loaded: ${raw.length}")
-raw.describe()
+val df = readCsv(resolvedPath("data/garden-leaves.csv"))
 
-// Clean the 3 planted sensor problems: missing cells, duplicates, impossible values
-val clean = raw
-    .dropMissing()
-    .dropDuplicates()
-    .filterRange("Moisture", 0.0, 100.0)
-    .filterRange("Temp_C", 0.0, 60.0)
-    .filterRange("Humidity", 0.0, 100.0)
+// PART A: SUPERVISED CLASSIFICATION (uses the Species label)
+val mysteryLeaf = Array(21.0, 20.0) // Remember Grade 6 Challenge 19?
+for (k <- Seq(1, 3, 5, 7)) {
+    val knn = KNNClassifier.fit(df, Seq("Length_mm", "Width_mm"), "Species", k = k)
+    println(s"k = $k  ->  Mystery leaf (21, 20) predicted as: ${knn.predict(mysteryLeaf)}")
+}
 
-println(s"\nClean rows remaining: ${clean.length}")
-
-val (train, test) = trainTestSplit(clean, trainRatio = 0.8, seed = 42)
-val features = Seq("Moisture", "Temp_C", "Humidity")
-
-// Try k = 1 (memorizes training data!) vs. k = 5
-val k = 5
-val clf = KNNClassifier.fit(train, features, "WaterNeeded", k = k)
-
-println(f"\nTrain Accuracy (k=$k): ${clf.accuracy(train) * 100}%.1f%%")
-println(f"Test  Accuracy (k=$k): ${clf.accuracy(test) * 100}%.1f%% (unseen rows)")
-clf.printConfusionTable(test)
+// PART B: UNSUPERVISED CLUSTERING (ignores the Species column completely!)
+val km = KMeans.fit(df, xCol = "Length_mm", yCol = "Width_mm", k = 3, seed = 42)
+println("\nDiscovered cluster centers (Length_mm, Width_mm):")
+km.centroids.zipWithIndex.foreach { case ((cx, cy), idx) =>
+    println(f"  Cluster $idx: ($cx%.1f, $cy%.1f)")
+}
+km.plotClusters("Unlabelled Garden Leaves: K-Means (k = 3)")

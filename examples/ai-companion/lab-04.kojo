@@ -1,28 +1,16 @@
-// Lab 04 (Grade 6): Creative AI & Responsible Creators (Neural Style Transfer)
-// #include /nst.kojo
+// Lab 04 (Grade 6): Pixels, Probabilities & Breaking a Digit Reader
+// #include /netlib.kojo
 
 cleari()
 clearOutput()
-setBackground(black)
 
-// --- TWEAK STYLE IMAGE AND BLEND STRENGTH ---
-val contentImage = resolvedPath("photos/my_rangoli.png") // Try your Grade 6 PNG!
-val styleImage   = resolvedPath("styles/wave.png")       // Try: sketch.png, oil_painting.png
-val alpha        = 0.80f                                 // Try: 0.25f, 0.60f, 0.95f
+val modelFile = resolvedPath("models/mnist.djl.model")
 
-val style = new NeuralStyleFilter(
-    resolvedPath("models/nst_model_pt"),
-    styleImage,
-    alpha
+// Set showPixelGrid = true to inspect the 28x28 brightness values (0..255)
+val showPixelGrid = true
+
+// Draw digits inside the box! Try centered vs. far-edge "1", tilted "7", messy "4"
+DigitReaderApp.run(
+    modelFile = modelFile,
+    showPixelGrid = showPixelGrid
 )
-
-val original = Picture.image(contentImage)
-val stylized = original.withEffect(style)
-
-val collage = picColCentered(
-    stylized,
-    Picture.vgap(10),
-    picRowCentered(original, Picture.hgap(10), Picture.image(styleImage))
-).withScaling(0.6)
-
-drawCentered(collage)

@@ -1,6 +1,6 @@
 # AI Companion Booklet examples
 
-Open `lab-01.kojo` through `lab-12.kojo` directly from this directory after installing the updated Kojo AI extension. Keep `data/`, `models/`, `photos/`, and `styles/` beside these scripts. Kojo resolves relative paths against its last load/store directory; reopen a lab from this directory if you have opened another file elsewhere.
+Open `lab-01.kojo` through `lab-14.kojo` directly from this directory after installing the updated Kojo AI extension. Keep `data/`, `models/`, `photos/`, and `styles/` beside these scripts. Kojo resolves relative paths against its last load/store directory; reopen a lab from this directory if you have opened another file elsewhere.
 
 All eight CSVs are included. Models and photographs are staged locally and ignored by Git.
 
@@ -32,7 +32,7 @@ The staged layout is:
 
 ```text
 ai-companion/
-  lab-01.kojo ... lab-12.kojo
+  lab-01.kojo ... lab-14.kojo
   data/                         # Eight CSVs
   models/
     mnist.djl.model
@@ -51,9 +51,9 @@ ai-companion/
   build/                        # Created on demand for output
 ```
 
-Lab 11 Track A defaults to the staged gesture collection. For a waste-sorting project, supply labeled `photos/waste_train/<class>/` and `photos/waste_audit/<class>/` directories and change the two paths in the script. Choose genuinely different conditions/objects for an audit; adjacent webcam frames are a basic demonstration, not an independent generalization benchmark.
+Lab 13 Track A defaults to the staged gesture collection. For a waste-sorting project, supply labeled `photos/waste_train/<class>/` and `photos/waste_audit/<class>/` directories and change the two paths in the script. Choose genuinely different conditions/objects for an audit; adjacent webcam frames are a basic demonstration, not an independent generalization benchmark.
 
-Lab 08 Part B is optional. Supply consenting/self-shot or synthetic face photographs in `photos/face_pairs/` and a `pairs.csv` manifest:
+Lab 10 Part B is optional. Supply consenting/self-shot or synthetic face photographs in `photos/face_pairs/` and a `pairs.csv` manifest:
 
 ```csv
 ImgA,ImgB,SamePerson,Condition
@@ -66,9 +66,11 @@ Each image must contain exactly one detectable face. Unusable pairs are reported
 ## Model and API behavior
 
 - `/ml.kojo` includes dataframe/chart support and supplies regression, KNN, KMeans, splitting, and RMSE helpers.
+- `/cluster-playground.kojo` supplies `ClusterPlaygroundApp.run(k, preset, seed)` (Lab 02 — interactive 2D K-Means over `"mystery-leaves"`, `"rings"`, and `"blank"`, backed by `net.kogics.kojo.ml.ClusterPlayground`).
+- `/rl-playground.kojo` supplies `GridWorldRLApp.run(mapName, episodes, trapPenalty, exploreChance, seed)` (Lab 03 — interactive 5×5 tabular Q-learning over `"treasure"`, `"bridge"`, and `"detour"`, backed by `net.kogics.kojo.ml.GridWorldRL`).
 - `/netlib.kojo` supplies NeuralNet, ClassificationNet, offline MNIST, DigitReaderApp, and CarDodgeGame.
-- Lab 10 uses exactly two hidden layers, default `Seq(38, 12)` or smaller trial `Seq(16, 8)`. Changing widths preserves DigitReader compatibility; changing the number of hidden layers is outside this booklet example.
-- `MnistOffline.load` returns two closeable datasets. Keep them alive while training/evaluating, then close both; Lab 10 demonstrates this with `ndScoped`.
+- Lab 12 uses exactly two hidden layers, default `Seq(38, 12)` or smaller trial `Seq(16, 8)`. Changing widths preserves DigitReader compatibility; changing the number of hidden layers is outside this booklet example.
+- `MnistOffline.load` returns two closeable datasets. Keep them alive while training/evaluating, then close both; Lab 12 demonstrates this with `ndScoped`.
 - `/image-classifier.kojo` resolves the local backbone path before calling compiled code. It extracts frozen ResNet-18 features and trains a small softmax head on CPU. Each class is split 80/20, retaining at least one image in each split. `seed` controls the split and head-training order.
 - Image training and prediction both resize RGB images to 224×224, convert to tensors, and apply ImageNet normalization. Training statistics for feature scaling are saved with the head.
 - `save(modelDir)` copies the backbone and saves the head, class order, scaling, and accuracy metadata. `load(modelDir)` needs neither the original training directory nor the original backbone directory. Keep the saved directory intact.
@@ -117,7 +119,7 @@ python3 scripts/check-companion.py \
 
 Omit `--native` to skip model-backed checks. Omit `--kojo-project` to run only compiled Scala/data checks. The checkout must already be compiled with sbt and have its runtime dependency classpath export. The runner reads that export and rejects Scala library/compiler/reflect versions that differ from `--scala-home`; the current target is Scala 2.13.18. `--kojo-classpath` remains an explicit override with the same version check.
 
-Automated checks cover Scala compilation, all 12 scripts against the real Kojo API, tabular results, offline model loading, image-model save/reload prediction agreement, and both two-hidden-layer MNIST architectures. They do not replace live canvas/webcam/gameplay checks. Measure classroom training time on the actual target CPU.
+Automated checks cover Scala compilation, all 14 scripts against the real Kojo API, tabular results, offline model loading, image-model save/reload prediction agreement, and both two-hidden-layer MNIST architectures. They do not replace live canvas/webcam/gameplay checks. Measure classroom training time on the actual target CPU.
 
 ## Sources
 
@@ -125,4 +127,4 @@ The starter scripts and CSVs were copied from the companion booklet workspace at
 
 ## Live verification status
 
-The maintainer confirmed that all 12 samples worked in live Kojo after the DigitReader redraw fix. This confirmation does not specify every optional webcam/face-pair branch, offline classroom condition, or CPU timing measurement. The subsequent webcam frame-swap changes need a new live webcam check.
+The maintainer confirmed that the original 12 samples worked in live Kojo after the DigitReader redraw fix. Live verification of the new Labs 02 & 03 playgrounds (`ClusterPlaygroundApp`, `GridWorldRLApp`), updated Lab 01 defaults, optional webcam/face-pair branches, offline classroom conditions, and CPU timing measurements remains pending.

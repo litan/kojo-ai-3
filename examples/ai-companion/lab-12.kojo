@@ -1,28 +1,37 @@
-// Lab 12 (Grade 8): Rules vs. Learned AI Inside a Live Game (Core Book Bridge)
+// Lab 12 (Grade 8): Train, Tune & Deploy a Neural Network (MNIST End-to-End)
 // #include /netlib.kojo
+// #include /plot.kojo
 
 cleari()
 clearOutput()
 
-// 1. The hand-coded steering rule from Grade 8 gaming-1 (car-speed.kojo):
-val otherSpeed = 250.0
-def ruleSpeed(distance: Double): Double = (otherSpeed / distance) * 10.0
+val seed = 40
+initRandomGenerator(seed)
+Engine.getInstance.setRandomSeed(seed)
 
-// 2. Sample training data inside distances 60..350 px and train a NeuralNet to imitate it
-val trainDists  = arrayOfDoubles(60, 351, step = 5.0)
-val trainSpeeds = trainDists.map(ruleSpeed)
+// --- TWEAK ARCHITECTURE & EPOCHS ---
+val hiddenLayers = Seq(38, 12) // Trial 1: Seq(16, 8) | Trial 2: Seq(38, 12)
+val numEpochs    = 10          // Trial 1: 5       | Trial 2: 10 or 15
+val subsetSize   = 12000       // CPU subset; measure runtime on your machine; use 60000 for full set
 
-val nn = new NeuralNet(8, 8)
-nn.train(trainDists, trainSpeeds, epochs = 400, lr = 0.05f)
-nn.save(resolvedPath("models/car_driver.params"))
+val (trainSet, testSet) = MnistOffline.load(
+    dataDir = resolvedPath("models/mnist_data"),
+    maxTrain = subsetSize
+)
 
-// 3. Compare Formula vs. NeuralNet INSIDE (150px) and OUTSIDE (480px) training range!
-for (d <- Seq(80.0, 150.0, 280.0, 480.0)) {
-    val exact = ruleSpeed(d)
-    val learned = nn.predict(Array(d))(0)
-    println(f"d = $d%5.0f px  |  Exact Rule: $exact%5.1f  |  NeuralNet: $learned%5.1f")
+val lossChart = new LiveChart("MNIST Training Loss", "Epoch", "Loss", 1, numEpochs, 0, 1.5)
+
+ndScoped { use =>
+    val layers = Seq(784) ++ hiddenLayers ++ Seq(10)
+    require(hiddenLayers.size == 2 && hiddenLayers.forall(_ > 0), "Use exactly two positive hidden-layer widths")
+    use(trainSet)
+    use(testSet)
+    val model = use(new ClassificationNet(layers: _*))
+    model.setTrainingListener((ep, loss) => lossChart.update(ep, loss))
+
+    model.train(trainSet, testSet, numEpochs, ep => if (ep <= 8) 0.1f else 0.03f)
+    println(f"Final Test Accuracy: ${model.testAccuracy(testSet) * 100}%.1f%%")
+    model.save(resolvedPath("models/my_mnist.djl.model"))
 }
-nn.close()
 
-// 4. Play the live dodging game with mode = "rule" vs. mode = "nn"
-// CarDodgeGame.play(mode = "nn", modelFile = resolvedPath("models/car_driver.params"))
+// Next: test YOUR trained model live -> DigitReaderApp.run("models/my_mnist.djl.model")

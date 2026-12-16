@@ -4,15 +4,18 @@
 cleari()
 clearOutput()
 
-// Set useWebcam = true if your PC has a webcam, or false for bundled photo cards
-val useWebcam = true
+// --- TWEAK THESE SETTINGS ---
+val useWebcam = false        // false = bundled photo cards, true = live webcam
+val captureNewPhotos = true  // set false to reuse your last webcam capture!
+val trainingRounds = 3       // Try: 3 vs. 1 (epochs)
+
 val dataFolder =
     if (useWebcam) resolvedPath("photos/live_gestures_train")
     else resolvedPath("photos/gestures_train")
 
 val testFolder = resolvedPath("photos/gestures_test")
 
-if (useWebcam) {
+if (useWebcam && captureNewPhotos) {
     ImageClassifierApp.clearData(dataFolder)
     ImageClassifierApp.captureWebcam(dataFolder, label = "fist", count = 20)
     ImageClassifierApp.captureWebcam(dataFolder, label = "vee", count = 20)
@@ -25,12 +28,12 @@ drawCentered(msgPic)
 
 val model = ImageClassifier.train(
     dataDir = dataFolder,
-    epochs = 3,
+    epochs = trainingRounds,
     seed = 42
 )
 
-println(f"Training Accuracy:   ${model.trainAccuracy * 100}%.1f%%")
-println(f"Validation Accuracy: ${model.valAccuracy * 100}%.1f%%")
+println(f"Training Score:      ${model.trainAccuracy * 100}%.1f%%")
+println(f"Practice-Test Score: ${model.valAccuracy * 100}%.1f%%")
 
 msgPic.erase()
 

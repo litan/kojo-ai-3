@@ -1,27 +1,24 @@
-// Lab 05 (Grade 7): Real Datasets & Visual Storytelling (Nutri-Quest)
-// #include /dataframe.kojo
+// Lab 05 (Grade 6): See -> Decide -> Alert (Smart Object Detector)
+// #include /object-detection.kojo
 
 cleari()
 clearOutput()
 
-val df = readCsv(resolvedPath("data/nutri-quest-snacks.csv"))
-println(s"Loaded ${df.length} snacks:")
-df.describe()
+// --- TWEAK THESE TWO SETTINGS ---
+val targetObject = "person"     // Try: "bicycle", "bottle", "chair", "cell phone"
+val confidenceThreshold = 0.60  // Try: 0.30 (sensitive) vs. 0.85 (strict)
+val useWebcam = false           // true = live webcam, false = bundled photo pack
 
-// 1. Filter snacks with more than 20 g of sugar
-val sugar = df.intColumn("Sugar_g")
-val highSugar = df.where(sugar.isGreaterThan(20))
-println("\nHigh-sugar snacks (> 20g):")
-println(highSugar)
-
-// 2. Plot Sugar vs. Protein scatter chart
-val protein = df.intColumn("Protein_g")
-val chart = scatterChart(
-    "Nutri-Quest: Sugar vs. Protein",
-    "Sugar (g)", "Protein (g)",
-    sugar.asDoubleSeq, protein.asDoubleSeq
+val detector = new ObjectDetector(
+    modelDir = resolvedPath("models/yolov8n"),
+    threshold = confidenceThreshold
 )
-drawChart(chart)
 
-// Try next: drawChart(df.columns(Seq("Category")).makeBarChart())
-// Try next: drawChart(df.columns(Seq("Rating")).makePieChart())
+if (useWebcam) {
+    detector.runWebcamAlert(alertOn = targetObject)
+} else {
+    detector.runPhotoAlert(
+        photoDir = resolvedPath("photos/street_classroom"),
+        alertOn = targetObject
+    )
+}
