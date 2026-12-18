@@ -5,16 +5,18 @@ cleari()
 clearOutput()
 
 // --- TWEAK THESE SETTINGS ---
-val episodes = 60         // Try: 5 (beginner), 30, 60, 100 (expert!)
-val trapPenalty = -10     // Try: -10 (danger!) vs. -1 (cheap shortcut?)
-val exploreChance = 0.25  // Try: 0.05 (cautious) vs. 0.50 (curious)
-val mapName = "treasure"  // Try: "treasure", "bridge", "detour"
+val episodes = 10          // Try: 5 (beginner), 10, 30, 60 (expert!)
+val puddlePenalty = -10    // Try: -10 (danger!) vs. -1 (cheap shortcut?)
+val wallPenalty = -3       // Try: -1 (mild bump) vs. -5 (avoid walls faster!)
+val exploreChance = 0.25   // Try: 0.05 (cautious) vs. 0.50 (curious)
+val mapName = "treasure"   // Try: "treasure", "bridge", "detour"
 
-// Watch 1 Episode -> Train -> Test Best Path (click cells to toggle walls/traps!)
+// Step 1 Move / Watch 1 Episode -> Train (+10) -> Test Best Path (click cells to toggle walls/puddles!)
 GridWorldRLApp.run(
     mapName = mapName,
     episodes = episodes,
-    trapPenalty = trapPenalty,
+    puddlePenalty = puddlePenalty,
+    wallPenalty = wallPenalty,
     exploreChance = exploreChance,
     seed = 42
 )

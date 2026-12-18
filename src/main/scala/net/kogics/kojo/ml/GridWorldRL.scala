@@ -1,7 +1,7 @@
 package net.kogics.kojo.ml
 
 import java.util.Random
-import scala.collection.mutable.ArrayBuffer
+import scala.collection.mutable.{ArrayBuffer, Queue}
 
 sealed trait CellType {
   def code: Char
@@ -69,10 +69,11 @@ final case class EpisodeTrace(
     steps.flatMap(s => Seq((s.row, s.col), (s.nextRow, s.nextCol))).toSet
 }
 
-/** Pure-Scala 5x5 tabular Q-learning engine for Grade 6 Lab 03 (Reinforcement Learning). */
+/** Pure-Scala 5x5 tabular Q-learning engine. */
 final class GridWorldRL(
     val mapName: String = "treasure",
-    val trapPenalty: Int = -10,
+    val puddlePenalty: Int = -10,
+    val wallPenalty: Int = GridWorldRL.DefaultWallPenalty,
     val exploreChance: Double = 0.25,
     val seed: Long = 42L,
     val alpha: Double = 0.2,
@@ -90,6 +91,7 @@ final class GridWorldRL(
   val rows: Int = GridWorldRL.GridSize
   val cols: Int = GridWorldRL.GridSize
   val stepReward: Double = GridWorldRL.StepPenalty
+  val wallReward: Double = wallPenalty.toDouble
   val goalReward: Double = GridWorldRL.GoalReward
 
   private val grid: Array[Array[CellType]] = GridWorldRL.buildMap(mapName)
@@ -99,6 +101,11 @@ final class GridWorldRL(
 
   val startPos: (Int, Int) = findSingle(CellType.Start)
   val goalPos: (Int, Int) = findSingle(CellType.Goal)
+
+  private var _stepPos: (Int, Int) = startPos
+  private var _stepCount: Int = 0
+  private var _stepTotalReward: Double = 0.0
+  private var _stepEpisodeDone: Boolean = false
 
   private def findSingle(target: CellType): (Int, Int) = {
     val matches = for {
@@ -116,6 +123,17 @@ final class GridWorldRL(
   }
 
   def episodesCompleted: Int = _episodesCompleted
+  def currentPos: (Int, Int) = _stepPos
+  def currentEpisodeSteps: Int = _stepCount
+  def isEpisodeInProgress: Boolean = _stepCount > 0 && !_stepEpisodeDone
+
+  /** Resets any in-progress single-step episode back to startPos without clearing Q-values. */
+  def resetStepEpisode(): Unit = {
+    _stepPos = startPos
+    _stepCount = 0
+    _stepTotalReward = 0.0
+    _stepEpisodeDone = false
+  }
 
   def cellAt(r: Int, c: Int): CellType = {
     checkBounds(r, c)
@@ -184,6 +202,50 @@ final class GridWorldRL(
     }
   }
 
+  private def executeStep(
+      r: Int,
+      c: Int,
+      prevTotalReward: Double,
+      explore: Boolean,
+      learn: Boolean
+  ): RLStep = {
+    val (action, explored) = chooseAction(r, c, explore)
+    val nr = r + action.dr
+    val nc = c + action.dc
+    val bumped = nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid(nr)(nc) == CellType.Wall
+    val (nextR, nextC) = if (bumped) (r, c) else (nr, nc)
+    val landedCell = grid(nextR)(nextC)
+    val hitTrap = !bumped && landedCell == CellType.Trap
+    val done = !bumped && landedCell == CellType.Goal
+    val reward =
+      if (bumped) wallReward
+      else landedCell match {
+        case CellType.Goal => goalReward
+        case CellType.Trap => puddlePenalty.toDouble
+        case _             => stepReward
+      }
+
+    if (learn) {
+      val currentQ = qTable(r)(c)(action.index)
+      val target = if (done) reward else reward + gamma * maxQ(nextR, nextC)
+      qTable(r)(c)(action.index) = currentQ + alpha * (target - currentQ)
+    }
+
+    RLStep(
+      row = r,
+      col = c,
+      action = action,
+      nextRow = nextR,
+      nextCol = nextC,
+      reward = reward,
+      totalReward = prevTotalReward + reward,
+      bumpedWall = bumped,
+      hitTrap = hitTrap,
+      reachedGoal = done,
+      explored = explored
+    )
+  }
+
   private def runEpisode(explore: Boolean, learn: Boolean, maxSteps: Int): EpisodeTrace = {
     require(maxSteps > 0, "maxSteps must be positive")
     var (r, c) = startPos
@@ -196,50 +258,17 @@ final class GridWorldRL(
     var stepCount = 0
 
     while (!reachedGoal && stepCount < maxSteps) {
-      val (action, explored) = chooseAction(r, c, explore)
-      val nr = r + action.dr
-      val nc = c + action.dc
-      val bumped = nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid(nr)(nc) == CellType.Wall
-      val (nextR, nextC) = if (bumped) (r, c) else (nr, nc)
-      val landedCell = grid(nextR)(nextC)
-      val hitTrap = !bumped && landedCell == CellType.Trap
-      val done = !bumped && landedCell == CellType.Goal
-      val reward =
-        if (bumped) stepReward
-        else landedCell match {
-          case CellType.Goal => goalReward
-          case CellType.Trap => trapPenalty.toDouble
-          case _             => stepReward
-        }
+      val st = executeStep(r, c, totalReward, explore, learn)
+      totalReward = st.totalReward
+      if (st.bumpedWall) wallBumps += 1
+      if (st.hitTrap) trapHits += 1
+      if (st.explored) exploratorySteps += 1
+      reachedGoal = st.reachedGoal
 
-      if (learn) {
-        val currentQ = qTable(r)(c)(action.index)
-        val target = if (done) reward else reward + gamma * maxQ(nextR, nextC)
-        qTable(r)(c)(action.index) = currentQ + alpha * (target - currentQ)
-      }
+      trace += st
 
-      totalReward += reward
-      if (bumped) wallBumps += 1
-      if (hitTrap) trapHits += 1
-      if (explored) exploratorySteps += 1
-      reachedGoal = done
-
-      trace += RLStep(
-        row = r,
-        col = c,
-        action = action,
-        nextRow = nextR,
-        nextCol = nextC,
-        reward = reward,
-        totalReward = totalReward,
-        bumpedWall = bumped,
-        hitTrap = hitTrap,
-        reachedGoal = done,
-        explored = explored
-      )
-
-      r = nextR
-      c = nextC
+      r = st.nextRow
+      c = st.nextCol
       stepCount += 1
     }
 
@@ -256,19 +285,71 @@ final class GridWorldRL(
     )
   }
 
+  /** Runs a single move of an interactive episode, updating the Q-table when learn = true.
+    * Starts a fresh episode from startPos when no episode is active or the previous one finished.
+    */
+  def stepMove(
+      explore: Boolean = true,
+      learn: Boolean = true,
+      maxSteps: Int = GridWorldRL.DefaultMaxSteps
+  ): RLStep = {
+    require(maxSteps > 0, "maxSteps must be positive")
+    if (_stepEpisodeDone || _stepCount >= maxSteps) {
+      resetStepEpisode()
+    }
+    val (r, c) = _stepPos
+    val st = executeStep(r, c, _stepTotalReward, explore, learn)
+    _stepPos = (st.nextRow, st.nextCol)
+    _stepTotalReward = st.totalReward
+    _stepCount += 1
+    if (st.reachedGoal || _stepCount >= maxSteps) {
+      _stepEpisodeDone = true
+      if (learn) _episodesCompleted += 1
+    }
+    st
+  }
+
   /** Runs a single episode. Updates the Q-table when learn = true (default). */
-  def stepEpisode(explore: Boolean = true, maxSteps: Int = GridWorldRL.DefaultMaxSteps): EpisodeTrace =
+  def stepEpisode(explore: Boolean = true, maxSteps: Int = GridWorldRL.DefaultMaxSteps): EpisodeTrace = {
+    resetStepEpisode()
     runEpisode(explore = explore, learn = true, maxSteps = maxSteps)
+  }
 
   /** Runs n training episodes using epsilon-greedy exploration and tabular Q-learning updates. */
   def trainEpisodes(n: Int, maxSteps: Int = GridWorldRL.DefaultMaxSteps): Vector[EpisodeTrace] = {
     require(n >= 0, "Episode count must be non-negative")
+    resetStepEpisode()
     Vector.fill(n)(runEpisode(explore = true, learn = true, maxSteps = maxSteps))
   }
 
   /** Evaluates the current greedy policy (explore = 0) without mutating Q-values. */
   def greedyPath(maxSteps: Int = GridWorldRL.DefaultGreedyMaxSteps): EpisodeTrace =
     runEpisode(explore = false, learn = false, maxSteps = maxSteps)
+
+  /** Returns true if at least one walkable (non-Wall) path connects startPos to goalPos.
+    * Puddles (Trap) are walkable at a negative reward cost.
+    */
+  def hasPathToGoal: Boolean = {
+    val visited = Array.ofDim[Boolean](rows, cols)
+    val q = Queue[(Int, Int)](startPos)
+    visited(startPos._1)(startPos._2) = true
+    while (q.nonEmpty) {
+      val (r, c) = q.dequeue()
+      if ((r, c) == goalPos) return true
+      var i = 0
+      while (i < RLAction.all.size) {
+        val a = RLAction.all(i)
+        val nr = r + a.dr
+        val nc = c + a.dc
+        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !visited(nr)(nc) && grid(nr)(nc) != CellType.Wall) {
+          visited(nr)(nc) = true
+          q.enqueue((nr, nc))
+        }
+        i += 1
+      }
+    }
+    false
+  }
 
   /** Cycles Open -> Wall -> Trap -> Open without altering learned Q-values (Start/Goal unchanged). */
   def toggleCell(r: Int, c: Int): CellType = {
@@ -281,6 +362,9 @@ final class GridWorldRL(
       case CellType.Trap  => CellType.Open
     }
     grid(r)(c) = next
+    if (next == CellType.Wall && _stepPos == (r, c)) {
+      resetStepEpisode()
+    }
     next
   }
 
@@ -301,6 +385,7 @@ final class GridWorldRL(
     }
     _episodesCompleted = 0
     rng = new Random(seed)
+    resetStepEpisode()
   }
 
   /** Restores the original map layout and resets the Q-table. */
@@ -322,6 +407,7 @@ final class GridWorldRL(
 object GridWorldRL {
   val GridSize: Int = 5
   val StepPenalty: Double = -1.0
+  val DefaultWallPenalty: Int = -3
   val GoalReward: Double = 10.0
   val DefaultMaxSteps: Int = 50
   val DefaultGreedyMaxSteps: Int = 40
@@ -367,11 +453,12 @@ object GridWorldRL {
 
   def apply(
       mapName: String = "treasure",
-      trapPenalty: Int = -10,
+      puddlePenalty: Int = -10,
+      wallPenalty: Int = DefaultWallPenalty,
       exploreChance: Double = 0.25,
       seed: Long = 42L,
       alpha: Double = 0.2,
       gamma: Double = 0.9
   ): GridWorldRL =
-    new GridWorldRL(mapName, trapPenalty, exploreChance, seed, alpha, gamma)
+    new GridWorldRL(mapName, puddlePenalty, wallPenalty, exploreChance, seed, alpha, gamma)
 }

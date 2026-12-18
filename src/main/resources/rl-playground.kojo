@@ -14,7 +14,7 @@ object GridWorldRLApp {
     private val WallColor = Color(51, 65, 85)
     private val WallStripe = Color(71, 85, 105)
     private val GoalColor = Color(254, 240, 138)
-    private val TrapColor = Color(253, 230, 138)
+    private val TrapColor = Color(199, 210, 254)
     private val StartColor = Color(224, 242, 254)
     private val Frc = new FontRenderContext(new AffineTransform(), true, true)
 
@@ -155,8 +155,9 @@ object GridWorldRLApp {
 
     def run(
         mapName: String = "treasure",
-        episodes: Int = 60,
-        trapPenalty: Int = -10,
+        episodes: Int = 10,
+        puddlePenalty: Int = -10,
+        wallPenalty: Int = -3,
         exploreChance: Double = 0.25,
         seed: Long = 42L
     ): Unit = {
@@ -167,7 +168,8 @@ object GridWorldRLApp {
 
         val engine = GridWorldRL(
             mapName = mapName,
-            trapPenalty = trapPenalty,
+            puddlePenalty = puddlePenalty,
+            wallPenalty = wallPenalty,
             exploreChance = exploreChance,
             seed = seed
         )
@@ -196,8 +198,10 @@ object GridWorldRLApp {
         @volatile var lastRewardOpt: Option[Double] = None
         @volatile var totalScore: Double = 0.0
         @volatile var lastBumped: Boolean = false
+        @volatile var lastUpdatedCell: Option[(Int, Int)] = None
+        @volatile var qUpdateNote: String = ""
         @volatile var modeLabel: String = "Ready"
-        @volatile var statusNote: String = "Click Watch, Train, or any tile"
+        @volatile var statusNote: String = "Click Step, Watch, Train, or any tile"
 
         @volatile var playbackSteps: Vector[RLStep] = Vector.empty
         @volatile var playbackIdx: Int = 0
@@ -213,6 +217,8 @@ object GridWorldRLApp {
             lastRewardOpt = None
             totalScore = 0.0
             lastBumped = false
+            lastUpdatedCell = None
+            qUpdateNote = ""
             modeLabel = newMode
             statusNote = note
         }
@@ -237,7 +243,7 @@ object GridWorldRLApp {
             drawTextCentered(cd, "Turtle Treasure Hunt — Reinforcement Learning", refW / 2.0, 524.0, 21, InkColor, bold = true)
             drawTextCentered(
                 cd,
-                s"Map: $mapName   |   Trap Penalty: $trapPenalty   |   Explore: ${(exploreChance * 100).toInt}%   |   Seed: $seed",
+                s"Map: $mapName   |   Wall: $wallPenalty   |   Puddle: $puddlePenalty   |   Explore: ${(exploreChance * 100).toInt}%   |   Seed: $seed",
                 refW / 2.0,
                 499.0,
                 13,
@@ -281,12 +287,12 @@ object GridWorldRLApp {
                         drawTextCentered(cd, "GOAL +10", cx, ty + 14.0, 11, Color(21, 128, 61), bold = true)
 
                     case CellType.Trap =>
-                        cd.fill(Color(56, 189, 248, 120))
-                        cd.stroke(Color(14, 116, 144, 160))
-                        cd.strokeWeight(1.2)
+                        cd.fill(Color(59, 130, 246, 135))
+                        cd.stroke(Color(30, 64, 175, 190))
+                        cd.strokeWeight(1.4)
                         cd.ellipse(cx, cy + 4.0, 48.0, 22.0)
-                        drawTextCentered(cd, s"PUDDLE $trapPenalty", cx, ty + 10.0, 10, Color(185, 28, 28), bold = true)
-                        best.foreach(a => drawArrow(cd, cx, cy + 12.0, 18.0, a, Color(146, 64, 14)))
+                        drawTextCentered(cd, s"PUDDLE $puddlePenalty", cx, ty + 10.0, 10, Color(185, 28, 28), bold = true)
+                        best.foreach(a => drawArrow(cd, cx, cy + 12.0, 18.0, a, Color(30, 58, 138)))
 
                     case CellType.Start =>
                         drawTextCentered(cd, "START", cx, ty + cellSize - 16.0, 10, Color(3, 105, 161), bold = true)
@@ -308,6 +314,83 @@ object GridWorldRLApp {
             cd.stroke(Color(148, 163, 184))
             cd.strokeWeight(2.0)
             cd.rect(gridX, gridY, gridPx, gridPx)
+
+            // Learned greedy path trail (green when reaching goal; coral-red up to stall/wall when blocked)
+            if (engine.episodesCompleted > 0) {
+                def cellCenter(pos: (Int, Int)): (Double, Double) = (
+                    gridX + pos._2 * cellSize + cellSize / 2.0,
+                    gridY + (engine.rows - 1 - pos._1) * cellSize + cellSize / 2.0
+                )
+                val greedy = engine.greedyPath()
+                if (greedy.reachedGoal && greedy.steps.nonEmpty) {
+                    val pts = (engine.startPos +: greedy.steps.map(s => (s.nextRow, s.nextCol))).map(cellCenter)
+                    cd.noFill()
+                    cd.stroke(Color(16, 185, 129, 155))
+                    cd.strokeWeight(6.0)
+                    cd.strokeCap(cd.ROUND)
+                    var i = 0
+                    while (i < pts.size - 1) {
+                        cd.line(pts(i)._1, pts(i)._2, pts(i + 1)._1, pts(i + 1)._2)
+                        i += 1
+                    }
+                    cd.fill(Color(5, 150, 105, 175))
+                    cd.noStroke()
+                    pts.foreach { case (px, py) => cd.ellipse(px, py, 8.0, 8.0) }
+                } else if (engine.bestAction(engine.startPos._1, engine.startPos._2).isDefined) {
+                    val seen = scala.collection.mutable.HashSet[(Int, Int)](engine.startPos)
+                    val pathCells = scala.collection.mutable.ArrayBuffer[(Int, Int)](engine.startPos)
+                    var bumpHint: Option[((Int, Int), RLAction)] = None
+                    var stop = false
+                    var i = 0
+                    while (i < greedy.steps.size && !stop) {
+                        val st = greedy.steps(i)
+                        if (st.bumpedWall) {
+                            bumpHint = Some(((st.row, st.col), st.action))
+                            stop = true
+                        } else {
+                            val nextPos = (st.nextRow, st.nextCol)
+                            if (seen.contains(nextPos)) {
+                                stop = true
+                            } else {
+                                seen += nextPos
+                                pathCells += nextPos
+                            }
+                        }
+                        i += 1
+                    }
+                    if (pathCells.size >= 2 || bumpHint.isDefined) {
+                        val pts = pathCells.map(cellCenter)
+                        cd.noFill()
+                        cd.stroke(Color(239, 68, 68, 145))
+                        cd.strokeWeight(5.0)
+                        cd.strokeCap(cd.ROUND)
+                        var k = 0
+                        while (k < pts.size - 1) {
+                            cd.line(pts(k)._1, pts(k)._2, pts(k + 1)._1, pts(k + 1)._2)
+                            k += 1
+                        }
+                        bumpHint.foreach { case (pos, act) =>
+                            val (bx0, by0) = cellCenter(pos)
+                            val bx1 = bx0 + act.dc * (cellSize * 0.36)
+                            val by1 = by0 - act.dr * (cellSize * 0.36)
+                            cd.line(bx0, by0, bx1, by1)
+                            cd.fill(Color(239, 68, 68, 200))
+                            cd.noStroke()
+                            cd.ellipse(bx1, by1, 10.0, 10.0)
+                        }
+                    }
+                }
+            }
+
+            // Highlight the cell whose Q-value was updated by the last single-move step
+            lastUpdatedCell.foreach { case (ur, uc) =>
+                val utx = gridX + uc * cellSize
+                val uty = gridY + (engine.rows - 1 - ur) * cellSize
+                cd.noFill()
+                cd.stroke(Color(37, 99, 235))
+                cd.strokeWeight(2.5)
+                cd.rect(utx + 2.0, uty + 2.0, cellSize - 4.0, cellSize - 4.0)
+            }
 
             // Animated Turtle Agent
             val (ar, ac) = agentPos
@@ -359,11 +442,20 @@ object GridWorldRLApp {
             drawTextLeft(cd, s"Last Reward: $rewardStr", bx, boxY + 52.0, 15, rewardColor, bold = true)
             drawTextLeft(cd, f"Total Score: $totalScore%.0f", bx, boxY + 20.0, 15, scoreColor, bold = true)
 
+            val mapBlocked = !engine.hasPathToGoal
             val statusColor =
-                if (lastBumped) Color(185, 28, 28)
-                else if (statusNote.startsWith("Reached")) Color(21, 128, 61)
-                else InkColor
-            drawTextCentered(cd, statusNote, hudX + hudW / 2.0, hudY + 96.0, 12, statusColor, bold = true)
+                if (mapBlocked || lastBumped || statusNote.startsWith("No open") || statusNote.startsWith("Map blocked"))
+                    Color(185, 28, 28)
+                else if (statusNote.startsWith("Reached") || statusNote.startsWith("Best path"))
+                    Color(21, 128, 61)
+                else
+                    InkColor
+            drawTextCentered(cd, statusNote, hudX + hudW / 2.0, hudY + 102.0, 12, statusColor, bold = true)
+            if (mapBlocked) {
+                drawTextCentered(cd, "Path to treasure is completely walled off!", hudX + hudW / 2.0, hudY + 78.0, 11, Color(185, 28, 28), bold = true)
+            } else if (qUpdateNote.nonEmpty) {
+                drawTextCentered(cd, qUpdateNote, hudX + hudW / 2.0, hudY + 78.0, 11, Color(37, 99, 235), bold = true)
+            }
 
             cd.stroke(GridLineColor)
             cd.strokeWeight(1.0)
@@ -384,16 +476,20 @@ object GridWorldRLApp {
             def drawLoop(cd: CanvasDraw): Unit = {
                 val now = epochTime
                 if (trainRemaining > 0) {
-                    if (now - lastTick >= 0.05) {
+                    val tickInterval = if (episodes <= 15) 0.18 else 0.05
+                    if (now - lastTick >= tickInterval) {
                         lastTick = now
-                        val batch = math.min(trainRemaining, math.max(1, episodes / 12))
+                        val batch =
+                            if (episodes <= 15) 1
+                            else math.min(trainRemaining, math.max(1, episodes / 12))
                         engine.trainEpisodes(batch)
                         trainRemaining -= batch
                         if (trainRemaining == 0) {
                             val preview = engine.greedyPath()
                             val outcome =
-                                if (preview.reachedGoal) s"Ready! Best path: ${preview.steps.size} steps"
-                                else "Trained! Try Test Best Path"
+                                if (!engine.hasPathToGoal) "Map blocked! Remove a wall to reach Goal"
+                                else if (preview.reachedGoal) s"Best path: ${preview.steps.size} steps (score ${preview.totalReward.toInt})"
+                                else s"Click Train (+$episodes) again to keep learning"
                             resetHudToStart("Trained", outcome)
                         } else {
                             statusNote = s"Training... ${engine.episodesCompleted} episodes"
@@ -412,8 +508,8 @@ object GridWorldRLApp {
                         lastBumped = st.bumpedWall
                         statusNote =
                             if (st.reachedGoal) "Reached Treasure! (+10)"
-                            else if (st.bumpedWall) "Bumped into a wall!"
-                            else if (st.hitTrap) s"Stepped in puddle! ($trapPenalty)"
+                            else if (st.bumpedWall) s"Bumped into a wall! ($wallPenalty)"
+                            else if (st.hitTrap) s"Stepped in puddle! ($puddlePenalty)"
                             else if (st.explored) "Exploring a random move"
                             else "Following best learned move"
                         playbackIdx += 1
@@ -444,9 +540,19 @@ object GridWorldRLApp {
                         playbackSteps = Vector.empty
                         playbackIdx = 0
                         trainRemaining = 0
+                        lastUpdatedCell = None
+                        qUpdateNote = ""
                         val updated = engine.toggleCell(r, c)
-                        modeLabel = "Map Edited"
-                        statusNote = s"Tile ($r,$c) -> ${updated.label}"
+                        if (updated == CellType.Wall && agentPos == (r, c)) {
+                            agentPos = engine.currentPos
+                        }
+                        if (!engine.hasPathToGoal) {
+                            modeLabel = "Map Blocked"
+                            statusNote = "No open path to treasure! Remove a wall"
+                        } else {
+                            modeLabel = "Map Edited"
+                            statusNote = s"Tile ($r,$c) -> ${updated.label}"
+                        }
                         dirty = true
                     }
                 }
@@ -454,24 +560,63 @@ object GridWorldRLApp {
         }
 
         val rawControls = hStack(Seq(
-            AppUi.button("Watch 1 Episode", AppUi.ButtonStyles.primary, minWidth = 148) {
+            AppUi.button("Step 1 Move", AppUi.ButtonStyles.primary, minWidth = 118) {
+                playbackSteps = Vector.empty
+                playbackIdx = 0
+                trainRemaining = 0
+                val fromPos = if (engine.isEpisodeInProgress) engine.currentPos else engine.startPos
+                val prevQs = engine.qValues(fromPos._1, fromPos._2)
+                val st = engine.stepMove(explore = true)
+                val qBefore = prevQs(st.action.index)
+                val qAfter = engine.qValues(st.row, st.col)(st.action.index)
+                agentPos = (st.nextRow, st.nextCol)
+                facing = st.action
+                lastActionText = st.action.label
+                lastRewardOpt = Some(st.reward)
+                totalScore = st.totalReward
+                lastBumped = st.bumpedWall
+                lastUpdatedCell = Some((st.row, st.col))
+                qUpdateNote = f"Q((${st.row},${st.col}), ${st.action.label}): $qBefore%.2f -> $qAfter%.2f"
+                modeLabel =
+                    if (st.reachedGoal || !engine.isEpisodeInProgress)
+                        s"Step ${engine.currentEpisodeSteps} · Ep ${engine.episodesCompleted} Done"
+                    else
+                        s"Step ${engine.currentEpisodeSteps} (Ep ${engine.episodesCompleted + 1})"
+                statusNote =
+                    if (st.reachedGoal) "Reached Treasure! (+10)"
+                    else if (!engine.isEpisodeInProgress) "Episode step limit reached"
+                    else if (st.bumpedWall) s"Bumped into a wall! ($wallPenalty)"
+                    else if (st.hitTrap) s"Stepped in puddle! ($puddlePenalty)"
+                    else if (st.explored) "Exploring a random move"
+                    else "Following best learned move"
+                dirty = true
+            },
+            AppUi.button("Watch 1 Episode", AppUi.ButtonStyles.primary, minWidth = 144) {
                 val trace = engine.stepEpisode(explore = true)
                 startPlayback(trace, s"Episode ${trace.episode}")
             },
-            AppUi.button(s"Train ($episodes)", AppUi.ButtonStyles.success, minWidth = 118) {
+            AppUi.button(s"Train (+$episodes)", AppUi.ButtonStyles.success, minWidth = 114) {
                 playbackSteps = Vector.empty
                 playbackIdx = 0
-                trainRemaining = episodes
-                modeLabel = "Training..."
-                statusNote = s"Learning $episodes episodes..."
-                lastTick = epochTime - 0.1
+                lastUpdatedCell = None
+                qUpdateNote = ""
+                if (!engine.hasPathToGoal) {
+                    trainRemaining = 0
+                    modeLabel = "Map Blocked"
+                    statusNote = "No open path to treasure! Remove a wall"
+                } else {
+                    trainRemaining = episodes
+                    modeLabel = "Training..."
+                    statusNote = s"Learning $episodes episodes..."
+                    lastTick = epochTime - 0.2
+                }
                 dirty = true
             },
-            AppUi.button("Test Best Path", AppUi.ButtonStyles.primary, minWidth = 138) {
+            AppUi.button("Test Best Path", AppUi.ButtonStyles.primary, minWidth = 132) {
                 val trace = engine.greedyPath()
                 startPlayback(trace, "Best Path (Greedy)")
             },
-            AppUi.button("Reset Brain", AppUi.ButtonStyles.neutral, minWidth = 114) {
+            AppUi.button("Reset Brain", AppUi.ButtonStyles.neutral, minWidth = 110) {
                 playbackSteps = Vector.empty
                 playbackIdx = 0
                 trainRemaining = 0
@@ -479,10 +624,10 @@ object GridWorldRLApp {
                 resetHudToStart("Brain Reset", "Q-values cleared; map kept")
                 dirty = true
             },
-            AppUi.button("Close", AppUi.ButtonStyles.danger, minWidth = 84) {
+            AppUi.button("Close", AppUi.ButtonStyles.danger, minWidth = 80) {
                 stopAnimation()
             }
-        ), gap = 8.0)
+        ), gap = 6.0)
         val controls = if (sc < 1.0) rawControls.withScaling(sc) else rawControls
 
         val release = AppUi.own {
@@ -493,7 +638,6 @@ object GridWorldRLApp {
         }
         onAnimationStop { release() }
 
-        sketchPic.draw()
         controls.invisible()
         controls.draw()
         val cb = controls.bounds
@@ -502,5 +646,6 @@ object GridWorldRLApp {
             oy + 18.0 * sc - cb.getMinY
         )
         controls.visible()
+        sketchPic.draw()
     }
 }

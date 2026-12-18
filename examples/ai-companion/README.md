@@ -67,7 +67,7 @@ Each image must contain exactly one detectable face. Unusable pairs are reported
 
 - `/ml.kojo` includes dataframe/chart support and supplies regression, KNN, KMeans, splitting, and RMSE helpers.
 - `/cluster-playground.kojo` supplies `ClusterPlaygroundApp.run(k, preset, seed)` (Lab 02 — interactive 2D K-Means over `"mystery-leaves"`, `"rings"`, and `"blank"`, backed by `net.kogics.kojo.ml.ClusterPlayground`).
-- `/rl-playground.kojo` supplies `GridWorldRLApp.run(mapName, episodes, trapPenalty, exploreChance, seed)` (Lab 03 — interactive 5×5 tabular Q-learning over `"treasure"`, `"bridge"`, and `"detour"`, backed by `net.kogics.kojo.ml.GridWorldRL`).
+- `/rl-playground.kojo` supplies `GridWorldRLApp.run(mapName, episodes, puddlePenalty, wallPenalty, exploreChance, seed)` (Lab 03 — interactive 5×5 tabular Q-learning over `"treasure"`, `"bridge"`, and `"detour"`, backed by `net.kogics.kojo.ml.GridWorldRL`).
 - `/netlib.kojo` supplies NeuralNet, ClassificationNet, offline MNIST, DigitReaderApp, and CarDodgeGame.
 - Lab 12 uses exactly two hidden layers, default `Seq(38, 12)` or smaller trial `Seq(16, 8)`. Changing widths preserves DigitReader compatibility; changing the number of hidden layers is outside this booklet example.
 - `MnistOffline.load` returns two closeable datasets. Keep them alive while training/evaluating, then close both; Lab 12 demonstrates this with `ndScoped`.

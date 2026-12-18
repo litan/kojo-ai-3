@@ -19,17 +19,9 @@ object AppUi {
         val danger  = ButtonStyle(Color(239, 68, 68), Color(220, 38, 38), Color(185, 28, 28), white)
         val neutral = ButtonStyle(Color(241, 245, 249), Color(226, 232, 240), Color(148, 163, 184), Color(30, 41, 59))
     }
-    private def roundedRect(w: Double, h: Double, r: Double): Picture = Picture {
-        setHeading(0)
-        penUp()
-        forward(r)
-        penDown()
-        repeat(2) {
-            forward(w - 2 * r)
-            left(90, r)
-            forward(h - 2 * r)
-            left(90, r)
-        }
+    private def roundedRect(w: Double, h: Double, r: Double): Picture = Picture.fromPath { path =>
+        val d = 2.0 * math.min(r, math.min(w, h) / 2.0)
+        path.append(new java.awt.geom.RoundRectangle2D.Double(0.0, 0.0, w, h, d, d), false)
     }
     def button(
         label: String,
